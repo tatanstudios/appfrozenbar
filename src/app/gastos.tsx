@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DocumentoRegistrado, type DocumentoRegistradoDatos } from '@/components/documentoRegistrado';
 import { Encabezado } from '@/components/encabezado';
 import { FiltroFechas, rangoDe, SelectorFecha, textoRango, VerMas } from '@/components/filtroFechas';
 import { OpcionesBuscables } from '@/components/formulario';
@@ -97,11 +98,12 @@ export default function Gastos() {
   const metodo = metodos.find((m) => m.id === metodoId);
   const faltaReferencia = !!metodo?.requiere_referencia && referencia.trim() === '';
 
+  const [registrado, setRegistrado] = useState<DocumentoRegistradoDatos | null>(null);
   const guardar = async () => {
     if (!categoriaId) return avisar('Elige la categoría');
     setGuardando(true);
     try {
-      await op.registrarGasto({
+      const res = await op.registrarGasto({
         uuid: uuid.current, categoria_id: categoriaId, descripcion: descripcion.trim(), monto: Number(monto), origen,
         caja_id: origen === 'caja' ? cajaId ?? undefined : undefined, numero_documento: documento.trim() || undefined,
         fecha: fechaGasto, metodo_pago_id: metodoId ?? undefined, referencia: referencia.trim() || undefined,
@@ -109,6 +111,14 @@ export default function Gastos() {
       });
       uuid.current = nuevoUuid();
       setAbierto(false);
+      setRegistrado({
+        tipo: 'gasto', id: res.gasto.id, numero: res.gasto.numero, total: Number(res.gasto.monto),
+        filas: [
+          ['Categoría', res.gasto.categoria ?? ''],
+          ...(res.gasto.descripcion ? [['Descripción', res.gasto.descripcion] as [string, string]] : []),
+          ['Pago', origen === 'caja' ? `${res.gasto.metodo ?? 'Efectivo'} de la caja` : `Fuera de caja${res.gasto.metodo ? ` · ${res.gasto.metodo}` : ''}`],
+        ],
+      });
       setDescripcion('');
       setMonto('');
       setDocumento('');
@@ -265,6 +275,8 @@ export default function Gastos() {
           </ScrollView>
         )}
       </Ventana>
+      <DocumentoRegistrado documento={registrado} cajaId={cajaId} onCerrar={() => setRegistrado(null)} />
+
       <VentanaMotivo visible={!!anulando} titulo={`Anular gasto ${anulando?.numero ?? ''}`}
         subtitulo={anulando ? `${anulando.descripcion} · ${dinero(anulando.monto)}` : undefined}
         aviso="Pide el PIN de un encargado. Si salió de la caja, su turno debe seguir abierto y el dinero vuelve a la gaveta."

@@ -84,8 +84,7 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
     if (modo.tipo !== 'quitar') return;
     setOcupado(true);
     try {
-      const res = await srv.quitarItem(modo.item.id, motivo.trim());
-      if (res.impresion?.errores.length) avisar('No se imprimió el aviso CANCELADO', res.impresion.errores.join('\n'));
+      await srv.quitarItem(modo.item.id, motivo.trim());
       setMotivo('');
       setModo({ tipo: 'pedido', ticketId: modo.ticketId });
       onCambio();
@@ -111,7 +110,7 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
         pie={<Boton estilo={{ flex: 1 }} titulo="Cancelar producto" variante="peligro" cargando={ocupado}
           deshabilitado={motivo.trim().length < 3} onPress={quitar} />}>
         <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
-        <Text style={e.suave}>Sale un aviso CANCELADO en su área. Pide el PIN del administrador.</Text>
+        <Text style={e.suave}>Pide el PIN del administrador.</Text>
       </Ventana>
     );
   }
@@ -120,7 +119,7 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
     const vigentes = pedido.items.filter((i) => i.estado !== 'cancelado');
     return (
       <Ventana visible titulo={`Pedido de ${pedido.nombre}`} ancho={620} onCerrar={onCerrar}
-        subtitulo={`Espera ${transcurrido(pedido.creado_at ?? '', ahora).slice(0, 5)} · ${pedido.usuario ?? ''} · marca productos para cobrar solo esos`}
+        subtitulo={`Espera ${transcurrido(pedido.creado_at ?? '', ahora).slice(0, 5)} · ${pedido.usuario ?? ''}${pedido.propio === false ? ` · ${pedido.caja}` : ''} · marca productos para cobrar solo esos`}
         pie={
           <>
             <Boton estilo={{ flex: 1 }} titulo="Volver" variante="neutro" onPress={volverALista} />
@@ -162,7 +161,7 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
 
   return (
     <Ventana visible titulo="Pedidos por cobrar" ancho={620} onCerrar={onCerrar}
-      subtitulo={pedidos.length ? 'La comanda ya salió. Toca un pedido para cobrarlo, agregarle o cancelar algo.' : undefined}>
+      subtitulo={pedidos.length ? 'De todas las cajas. La comanda ya salió: toca un pedido para cobrarlo, agregarle o cancelar algo.' : undefined}>
       {pedidos.length === 0 && <Text style={[e.suave, { textAlign: 'center', padding: 16 }]}>No hay pedidos pendientes de cobro</Text>}
       {pedidos.map((p) => {
         const pendientesDe = p.items.filter((i) => i.estado !== 'cancelado' && !i.pagado);
@@ -170,7 +169,11 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
         return (
           <Pressable key={p.ticket_id} onPress={() => { setSeleccion([]); setModo({ tipo: 'pedido', ticketId: p.ticket_id }); }} style={e.pedido}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={e.pedidoNombre}>{p.nombre}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text style={e.pedidoNombre}>{p.nombre}</Text>
+                {/* De otra caja: se puede seguir y cobrar aquí (la venta queda en esta caja) */}
+                {p.propio === false && <Etiqueta texto={p.caja ?? 'Otra caja'} fondo="#E0E7FF" color="#3730A3" />}
+              </View>
               <Text style={e.suave} numberOfLines={1}>
                 {pendientesDe.map((i) => `${cantidad(i.cantidad)} ${i.nombre}`).join(', ')}
               </Text>

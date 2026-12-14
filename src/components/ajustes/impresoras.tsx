@@ -140,6 +140,44 @@ function ImpresionesConError({ onCerrar }: { onCerrar: () => void }) {
   );
 }
 
+// Ajustes › Impresiones con error, para quien tiene «impresoras.errores» sin configurar impresoras
+// (el mesero): si una comanda o ticket no salió, la reintenta desde aquí.
+export function ErroresImpresion() {
+  const [verErrores, setVerErrores] = useState(false);
+  const [conError, setConError] = useState<number | null>(null);
+
+  const contar = useCallback(() => {
+    op.getTrabajosImpresion('error').then((r) => setConError(r.total)).catch(() => setConError(0));
+  }, []);
+  useEffect(contar, [contar]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+      <View style={e.tarjeta}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={e.titulo}>Impresiones con error</Text>
+          <Text style={e.suave}>
+            Las comandas y tickets que no salieron (impresora apagada, sin papel o fuera del Wi-Fi). Revisa la impresora y
+            reintenta: vuelven a mandarse y, si salen, se quitan de la lista. Lo que ya no haga falta imprimir, bórralo.
+          </Text>
+          {conError === null ? <Text style={e.suave}>Revisando…</Text>
+            : conError > 0 ? (
+              <Pressable onPress={() => setVerErrores(true)} style={e.alerta}>
+                <Text style={e.alertaTexto}>{conError === 1 ? '1 impresión no salió' : `${conError} impresiones no salieron`}</Text>
+                <Text style={[e.alertaTexto, { fontWeight: '800' }]}>Ver y reintentar ›</Text>
+              </Pressable>
+            ) : <Text style={[e.suave, { color: C.exito }]}>Todo salió bien: no hay impresiones con error.</Text>}
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Boton titulo="Ver impresiones con error" chico variante="contorno" onPress={() => setVerErrores(true)} />
+            <Boton titulo="Actualizar" chico variante="contorno" onPress={contar} />
+          </View>
+        </View>
+      </View>
+      {verErrores && <ImpresionesConError onCerrar={() => { setVerErrores(false); contar(); }} />}
+    </ScrollView>
+  );
+}
+
 const AYUDA: { titulo: string; texto: string }[] = [
   {
     titulo: '¿Para qué sirve?',

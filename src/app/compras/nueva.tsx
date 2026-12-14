@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DocumentoRegistrado, type DocumentoRegistradoDatos } from '@/components/documentoRegistrado';
 import { Encabezado } from '@/components/encabezado';
 import { SelectorFecha } from '@/components/filtroFechas';
 import { OpcionesBuscables } from '@/components/formulario';
@@ -58,6 +59,7 @@ export default function NuevaCompra() {
   const [nuevoProveedor, setNuevoProveedor] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [registrada, setRegistrada] = useState<DocumentoRegistradoDatos | null>(null);
   const uuid = useRef(nuevoUuid());
 
   useEffect(() => {
@@ -120,9 +122,14 @@ export default function NuevaCompra() {
         items: lineas.map((l) => ({ producto_id: l.producto.id, unidad_medida_id: l.unidadId, cantidad: Number(l.cantidad), costo_unitario: Number(l.costo || 0) })),
         pago: condicion === 'contado' ? { origen, caja_id: origen === 'caja' ? cajaId ?? undefined : undefined } : undefined,
       });
-      avisar(res.message || 'Compra registrada');
-      if (router.canGoBack()) router.back();
-      else router.replace('/compras');
+      setRegistrada({
+        tipo: 'compra', id: res.compra.id, numero: res.compra.numero, total: Number(res.compra.total),
+        filas: [
+          ['Proveedor', res.compra.proveedor ?? 'Sin proveedor'],
+          ['Pago', condicion === 'credito' ? 'Crédito' : origen === 'caja' ? 'Efectivo de la caja' : 'Fuera de caja'],
+          ['Productos', String(lineas.length)],
+        ],
+      });
     } catch (err) {
       avisar('No se pudo registrar la compra', mensajeError(err));
     } finally {
@@ -248,6 +255,13 @@ export default function NuevaCompra() {
           )}
         />
       </Ventana>
+
+      <DocumentoRegistrado documento={registrada} cajaId={cajaId}
+        onCerrar={() => {
+          setRegistrada(null);
+          if (router.canGoBack()) router.back();
+          else router.replace('/compras');
+        }} />
 
       <ProveedorForm visible={nuevoProveedor} proveedor={null} onCerrar={() => setNuevoProveedor(false)}
         onGuardado={(p) => {

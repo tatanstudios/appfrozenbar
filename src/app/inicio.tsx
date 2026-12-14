@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BotonBloquear, VentanaMiPin } from '@/components/bloqueo';
 import { Boton, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
-import { getResumenNotificaciones } from '@/lib/operaciones';
+import { ordenarModulos } from '@/lib/menu';
+import { getNegocio, getResumenNotificaciones } from '@/lib/operaciones';
 import { getTurnoActual } from '@/lib/servicios';
 import { confirmar } from '@/lib/aviso';
 import { useConexion } from '@/lib/conexion';
@@ -15,24 +16,8 @@ import { useSesion } from '@/lib/sesion';
 
 const KEEP_AWAKE = 'menu-inicio';
 
-interface Modulo { titulo: string; detalle: string; ruta: Href; color: string; permisos: string[]; sinTurno?: boolean }
-
-// Cada módulo aparece solo si el usuario tiene alguno de sus permisos
-const MODULOS: Modulo[] = [
-  { titulo: 'Mesas', detalle: 'Tomar órdenes, enviar comandas y cobrar', ruta: '/mesas', color: C.ocupada, permisos: ['pos.vender'] },
-  { titulo: 'Venta rápida', detalle: 'Mostrador: cobrar sin mesa', ruta: '/venta', color: C.primario, permisos: ['pos.vender'] },
-  { titulo: 'Caja y turno', detalle: 'Ingresos, egresos, cierre y cambio de turno', ruta: '/turno', color: C.exito, permisos: ['caja.abrir', 'caja.cerrar', 'caja.movimientos'], sinTurno: true },
-  { titulo: 'Ventas', detalle: 'Historial, reimprimir y anular', ruta: '/ventas', color: '#7C3AED', permisos: ['pos.historial', 'pos.vender'] },
-  { titulo: 'Clientes', detalle: 'Crédito, lo que deben y abonos', ruta: '/clientes' as Href, color: '#1D4ED8', permisos: ['clientes.ver', 'clientes.gestionar', 'cuentas_cobrar.gestionar'] },
-  { titulo: 'Pedidos especiales', detalle: 'Encargos con fecha de entrega y anticipo', ruta: '/pedidos' as Href, color: '#7C3AED', permisos: ['pedidos.gestionar'] },
-  { titulo: 'Compras', detalle: 'Compras, proveedores y pagos', ruta: '/compras', color: C.marca, permisos: ['compras.gestionar', 'compras.ver', 'proveedores.gestionar', 'cuentas_pagar.gestionar'] },
-  { titulo: 'Gastos', detalle: 'Luz, gas, planilla y otros', ruta: '/gastos', color: C.aviso, permisos: ['gastos.registrar', 'gastos.ver', 'gastos.categorias'] },
-  { titulo: 'Inventario', detalle: 'Existencias, entradas, conteo físico y kárdex', ruta: '/inventario', color: C.libre, permisos: ['inventario.ver'], sinTurno: true },
-  { titulo: 'Producción', detalle: 'Lo preparado, las mermas y el resumen', ruta: '/produccion', color: '#B45309', permisos: ['produccion.registrar', 'produccion.ver', 'mermas.registrar'] },
-  { titulo: 'Catálogo', detalle: 'Productos, recetas, extras y categorías', ruta: '/catalogo' as Href, color: '#4338CA', permisos: ['productos.gestionar', 'productos.ver', 'recetas.gestionar', 'mesas.configurar', 'catalogos.gestionar'], sinTurno: true },
-  { titulo: 'Ajustes', detalle: 'Mesas y cocina, negocio, impresoras, usuarios y permisos', ruta: '/ajustes' as Href, color: '#4B5563', permisos: ['mesas.configurar', 'configuracion.gestionar', 'impresoras.gestionar', 'usuarios.gestionar', 'roles.gestionar'], sinTurno: true },
-  { titulo: 'Resumen del día', detalle: 'Ventas, lo más vendido y alertas', ruta: '/resumen', color: '#0F766E', permisos: ['dashboard.ver', 'reportes.ver'], sinTurno: true },
-];
+// Último orden del menú leído (se usa sin conexión)
+let ordenGuardado: string[] | null = null;
 
 export default function Inicio() {
   const { usuario, cajaId, puede, salir, refrescarUsuario } = useSesion();
@@ -43,6 +28,12 @@ export default function Inicio() {
   const [turno, setTurno] = useState<{ caja: string; de: string | null; mio: boolean; ajeno: boolean } | null>(null);
   const [saliendo, setSaliendo] = useState(false);
   const [miPin, setMiPin] = useState(false);
+  const [orden, setOrden] = useState(ordenGuardado);
+
+  // Orden del menú elegido por el administrador (Ajustes › Orden del menú); sin conexión, el último leído
+  useFocusEffect(useCallback(() => {
+    getNegocio().then((n) => { ordenGuardado = n.orden_menu ?? null; setOrden(ordenGuardado); }).catch(() => {});
+  }, []));
 
   // Mientras el menú está en pantalla la tablet no se apaga ni se bloquea por inactividad.
   // Con el foco (no al montar): al entrar a otro módulo el menú sigue montado detrás
@@ -78,7 +69,7 @@ export default function Inicio() {
   const sinTurno = turno !== null && turno.de === null;
   const turnoAjeno = !!turno?.ajeno;
 
-  const visibles = MODULOS.filter((m) => m.permisos.some(puede));
+  const visibles = ordenarModulos(orden).filter((m) => m.permisos.some(puede));
   const columnas = width >= 1000 ? 3 : 2;
   const ancho = (Math.min(width, 1100) - 40 - 14 * (columnas - 1)) / columnas;
 

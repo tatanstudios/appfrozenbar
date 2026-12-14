@@ -38,6 +38,8 @@ export const registrarVenta = (datos: {
 export interface PedidoMostrador {
   orden_id: number; ticket_id: number; nombre: string; total: number; por_cobrar: number; piezas: number;
   creado_at: string | null; usuario: string | null; items: ItemOrden[];
+  // Se ven los de todas las cajas: de cuál es y si es de la caja de esta tablet
+  caja?: string; propio?: boolean;
 }
 type ItemPedido = { producto_id: number; cantidad: number; modificadores?: number[]; ajustes?: AjusteNuevo[]; notas?: string };
 type ImpresionPedido = { impresas: number; errores: string[]; sin_impresora: boolean };
@@ -153,6 +155,9 @@ export const registrarCompra = (datos: {
   items: { producto_id: number; unidad_medida_id: number | null; cantidad: number; costo_unitario: number }[];
   pago?: { origen: 'caja' | 'externo'; caja_id?: number; metodo_pago_id?: number };
 }) => api.post<{ message: string; compra: CompraLista }>('/compras', datos, 20000);
+// Ticket de la compra en la impresora de tickets de la caja
+export const imprimirCompra = (compraId: number, cajaId: number | null, opciones: { copia?: boolean } = {}) =>
+  api.post<{ impreso: boolean; message: string }>(`/impresion/compras/${compraId}`, { caja_id: cajaId ?? undefined, ...opciones });
 
 // ── Gastos ────────────────────────────────────────────────────
 export interface Gasto {
@@ -178,7 +183,9 @@ export const registrarGasto = (datos: {
   uuid: string; categoria_id: number; descripcion: string; monto: number; origen: 'caja' | 'externo';
   caja_id?: number; metodo_pago_id?: number; numero_documento?: string;
   fecha?: string; referencia?: string; proveedor_id?: number;
-}) => api.post<{ message: string }>('/gastos', datos);
+}) => api.post<{ message: string; gasto: Gasto }>('/gastos', datos);
+export const imprimirGasto = (gastoId: number, cajaId: number | null, opciones: { copia?: boolean } = {}) =>
+  api.post<{ impreso: boolean; message: string }>(`/impresion/gastos/${gastoId}`, { caja_id: cajaId ?? undefined, ...opciones });
 
 // ── Inventario ────────────────────────────────────────────────
 export interface Existencia {
@@ -445,7 +452,7 @@ export interface OpcionExtra {
   producto_id: number | null; insumo?: string | null; cantidad: number | null; unidad_medida_id: number | null; unidad?: string | null;
 }
 export interface GrupoExtra {
-  id: number; nombre: string; obligatorio: boolean; multiple: boolean; activo: boolean; minimo?: number; maximo?: number | null;
+  id: number; nombre: string; obligatorio: boolean; multiple: boolean; activo: boolean; minimo?: number; maximo?: number | null; por_pieza?: boolean;
   opciones: OpcionExtra[]; productos: { id: number; nombre: string }[];
 }
 export interface InsumoExtra { id: number; nombre: string; unidad_medida_id: number | null; unidad: string | null; tipo: string | null; clase?: string }
@@ -462,7 +469,8 @@ export const getGruposExtras = () => api.get<{
 
 type OpcionGuardar = { id?: number; nombre: string; precio: number; maximo?: number; obligatorio: boolean; exclusiva: boolean; activo: boolean; producto_id: number | null; cantidad: number | null; unidad_medida_id: number | null };
 // minimo/maximo: unidades en total del bloque, contando repeticiones (0 = opcional; null = sin tope)
-export type BloqueGuardar = { id?: number; nombre: string; minimo: number; maximo: number | null; opciones: OpcionGuardar[] };
+// por_pieza: cada opción elegida es una pieza del producto (Sodas: 2 Uva = 2 sodas), no un extra
+export type BloqueGuardar = { id?: number; nombre: string; minimo: number; maximo: number | null; por_pieza: boolean; opciones: OpcionGuardar[] };
 
 export const guardarExtrasProducto = (productoId: number, bloques: BloqueGuardar[]) =>
   api.put<{ id: number; message: string }>(`/mesas/config/productos/${productoId}/modificadores`, { bloques });
@@ -551,9 +559,17 @@ export interface Negocio {
   nit: string | null; nrc: string | null; actividad_economica: string | null; tipo_establecimiento: string | null;
   moneda: string; simbolo_moneda: string; permitir_stock_negativo: boolean; descuento_max_sin_autorizacion: number | string;
   cierre_ciego: boolean; aviso_cambio?: boolean; ticket_por_comprar?: boolean; mensaje_ticket: string | null;
+  orden_menu?: string[] | null; // orden de los botones del menú de inicio (null = de fábrica)
 }
 export const getNegocio = async () => (await api.get<{ data: Negocio }>('/configuracion/negocio')).data;
 export const guardarNegocio = (datos: Negocio) => api.post<{ message: string }>('/configuracion/negocio', datos);
+// Qué imprime el ticket de cierre de turno (solo el administrador)
+export const getTicketCierre = () =>
+  api.get<{ data: Record<string, boolean>; secciones: Record<string, string> }>('/configuracion/ticket-cierre');
+export const guardarTicketCierre = (datos: Record<string, boolean>) =>
+  api.put<{ message: string; data: Record<string, boolean> }>('/configuracion/ticket-cierre', datos);
+export const guardarOrdenMenu = (orden: string[]) =>
+  api.put<{ message: string; orden_menu: string[] | null }>('/configuracion/orden-menu', { orden });
 
 export interface CajaConfig { id: number; nombre: string; impresora_id: number | null; activo: boolean; turno_abierto: { usuario: string | null } | null }
 export const getCajasConfig = () => api.get<CajaConfig[]>('/caja/cajas');

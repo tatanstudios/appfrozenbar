@@ -1,7 +1,7 @@
 // Piezas de interfaz pensadas para el tacto (botones de al menos 48 px)
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 
@@ -51,13 +51,29 @@ export function Campo({ etiqueta, ...props }: TextInputProps & { etiqueta?: stri
   );
 }
 
+/**
+ * Alto del teclado en Android. Dentro de un Modal la pantalla no se encoge al abrir el teclado,
+ * así que la ventana sube a mano con este alto (en iOS lo hace KeyboardAvoidingView).
+ */
+function useTecladoAndroid() {
+  const [alto, setAlto] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const abre = Keyboard.addListener('keyboardDidShow', (ev) => setAlto(ev.endCoordinates.height));
+    const cierra = Keyboard.addListener('keyboardDidHide', () => setAlto(0));
+    return () => { abre.remove(); cierra.remove(); };
+  }, []);
+  return alto;
+}
+
 /** Ventana centrada sobre la pantalla. */
 export function Ventana({ visible, titulo, subtitulo, onCerrar, children, ancho = 520, pie }: {
   visible: boolean; titulo: string; subtitulo?: string; onCerrar: () => void; children: ReactNode; ancho?: number; pie?: ReactNode;
 }) {
+  const teclado = useTecladoAndroid();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar} supportedOrientations={['portrait', 'landscape']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.velo}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[s.velo, teclado > 0 && { paddingBottom: teclado + 8 }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCerrar} accessibilityLabel="Cerrar" />
         <View style={[s.ventana, { maxWidth: ancho }]}>
           <View style={s.ventanaCabecera}>
