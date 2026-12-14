@@ -1,11 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvisosAgregado, useAvisosAgregado } from '@/components/avisosAgregado';
 import { CobroModal, Pago } from '@/components/cobro';
 import { IngredientesModal } from '@/components/ingredientes';
+import { LineaTicket } from '@/components/lineaTicket';
 import { ModificadoresModal } from '@/components/modificadores';
 import { Boton, Campo, Cargando, Etiqueta, Ventana } from '@/components/ui';
 import { VentaCobrada, VentaCobradaDatos } from '@/components/ventaCobrada';
@@ -30,7 +31,9 @@ export default function TerminalMesa() {
   const { cajaId, puede } = useSesion();
   const verExistencias = puede('pos.ver_existencias');
   const { width } = useWindowDimensions();
-  const ancho = width >= 900;
+  // Tablet (también en vertical): menú a la izquierda y cuentas a la derecha; en teléfono, pestañas
+  const ancho = width >= 600;
+  const tresColumnas = width >= 1000;
 
   const [terminal, setTerminal] = useState<{ nombre: string; capacidad: number } | null>(null);
   const [orden, setOrden] = useState<Orden | null>(null);
@@ -40,7 +43,8 @@ export default function TerminalMesa() {
   const [ticketId, setTicketId] = useState<number | null>(null);
   // Cuenta ya pagada que se está mirando (solo lectura); null = la cuenta activa
   const [verPagada, setVerPagada] = useState<number | null>(null);
-  const [seleccion, setSeleccion] = useState<number[]>([]);
+  // Tocar la cuenta abierta la contrae (sigue siendo a la que se agrega); tocarla otra vez la despliega
+  const [contraida, setContraida] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [vista, setVista] = useState<Vista>('productos');
 
@@ -79,6 +83,8 @@ export default function TerminalMesa() {
   const porAgregar = useRef<{ item: ItemNuevo; ticketId: number | null }[]>([]);
   const agregando = useRef(false);
   const [ahora, setAhora] = useState(() => Date.now());
+  // Productos marcados para moverlos a otra cuenta (separar cuentas)
+  const [seleccion, setSeleccion] = useState<number[]>([]);
 
   const aplicar = useCallback((o: Orden | null) => {
     setOrden(o);
@@ -91,10 +97,26 @@ export default function TerminalMesa() {
     setSeleccion((sel) => sel.filter((i) => o.tickets.some((t) => t.items.some((it) => it.id === i && !it.pagado))));
   }, []);
 
+  // Al tocar una mesa libre se abre sola y entra directo a los productos, sin mostrar la
+  // pantalla de «Mesa libre» (se abre durante la carga). Solo una vez por visita: si la mesa
+  // ya tuvo orden (se cobró y quedó libre), no se vuelve a abrir.
+  const yaTuvoOrden = useRef(false);
   const cargar = useCallback(async () => {
     try {
       const res = await srv.getTerminal(terminalId);
       setTerminal(res.terminal);
+      if (!res.orden && !yaTuvoOrden.current) {
+        yaTuvoOrden.current = true;
+        try {
+          aplicar((await srv.abrirTerminal(terminalId)).orden ?? null);
+        } catch (e) {
+          // No se pudo abrir: queda la pantalla con el botón para reintentar
+          avisar('No se pudo abrir la mesa', mensajeError(e));
+          aplicar(null);
+        }
+        return;
+      }
+      if (res.orden) yaTuvoOrden.current = true;
       aplicar(res.orden);
     } catch (e) {
       avisar('No se pudo cargar la mesa', mensajeError(e));
@@ -159,6 +181,32 @@ export default function TerminalMesa() {
   // ── Abrir la mesa ───────────────────────────────────────────
   const abrir = () => hacer(() => srv.abrirTerminal(terminalId));
 
+  // Si se sale sin agregar nada, la mesa vuelve a quedar libre (no queda «ocupada» vacía).
+  // Se libera ANTES de volver al mapa: si se hacía al cerrar la pantalla, el mapa se recargaba
+  // primero y la mesa salía roja unos segundos (y al volver a entrar rápido tomaba esa orden).
+  const ordenActual = useRef<Orden | null>(null);
+  useEffect(() => { ordenActual.current = orden; }, [orden]);
+  const liberarSiVacia = useCallback(async () => {
+    const o = ordenActual.current;
+    if (!o || o.estado !== 'abierta' || !o.tickets.every((t) => t.items.length === 0)) return;
+    ordenActual.current = null; // una sola vez, aunque toquen «volver» dos veces
+    await srv.cerrarOrden(o.id).catch(() => null);
+  }, []);
+  const saliendo = useRef(false);
+  const salir = useCallback(async () => {
+    if (saliendo.current) return;
+    saliendo.current = true;
+    await liberarSiVacia();
+    router.back();
+  }, [liberarSiVacia]);
+  // Botón atrás de Android: igual que «‹ Mesas»
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { salir(); return true; });
+    return () => sub.remove();
+  }, [salir]);
+  // Respaldo si la pantalla se cierra por otro camino
+  useEffect(() => () => { liberarSiVacia(); }, [liberarSiVacia]);
+
   // ── Productos ───────────────────────────────────────────────
   const productos = useMemo(() => {
     const t = sinTildes(busqueda.trim());
@@ -170,6 +218,9 @@ export default function TerminalMesa() {
   const agregar = async (item: ItemNuevo) => {
     if (!orden) return;
     setConExtras(null);
+    // Agregado: el buscador queda limpio para el siguiente producto
+    setBusqueda('');
+    setContraida(false);
     porAgregar.current.push({ item, ticketId });
     if (agregando.current) return; // ya hay un envío en curso: al terminar manda lo que se juntó
     agregando.current = true;
@@ -245,12 +296,6 @@ export default function TerminalMesa() {
     setSeleccion((s) => (s.includes(i.id) ? s.filter((x) => x !== i.id) : [...s, i.id]));
   };
 
-  const cambiarCantidad = (i: ItemOrden, delta: number) => {
-    const nueva = i.cantidad + delta;
-    if (nueva <= 0) return quitarPendiente(i);
-    hacer(() => srv.actualizarItem(i.id, { cantidad: nueva }));
-  };
-
   const quitarPendiente = (i: ItemOrden) => hacer(() => srv.quitarItem(i.id));
 
   // Cancelar ya no imprime ticket (impresion llega en null); se deja por si vuelve
@@ -291,13 +336,11 @@ export default function TerminalMesa() {
     if (res) setAjustando(null);
   };
 
-  // itemIds: solo los seleccionados (la coca ya, el café después)
-  const enviar = async (itemIds?: number[]) => {
+  // Se envía todo lo pendiente de la mesa de una vez (no producto por producto)
+  const enviar = async () => {
     if (!orden) return;
-    if (itemIds) setMas(false);
-    const res = await hacer(() => srv.enviarComanda(orden.id, itemIds));
+    const res = await hacer(() => srv.enviarComanda(orden.id));
     if (!res) return;
-    if (itemIds) setSeleccion([]);
     const imp = res.impresion;
     // Lo que se entrega directo (Coca-Cola, postre de vitrina: «Imprime comanda» apagado) no genera comanda
     if (res.comandas.length === 0) avisar('Entregado sin comanda', `${res.message ?? 'Productos entregados (no pasan por cocina)'}. Para que salga en la comanda, enciende «Imprime comanda» en el producto.`);
@@ -305,12 +348,7 @@ export default function TerminalMesa() {
     else if (imp.errores.length) avisar('Algunas comandas no se imprimieron', imp.errores.join('\n'));
   };
 
-  const nuevaCuenta = async () => {
-    if (!orden) return;
-    const res = await hacer(() => srv.crearTicket(orden.id));
-    if (res?.ticket_id) setTicketId(res.ticket_id);
-  };
-
+  // Separar cuentas: lo marcado pasa a otra cuenta de la misma mesa
   const moverA = async (destino: number) => {
     if (!orden || seleccion.length === 0) return;
     setMas(false);
@@ -325,15 +363,10 @@ export default function TerminalMesa() {
     if (nueva?.ticket_id) await moverA(nueva.ticket_id);
   };
 
-  // Seleccionados que todavía no se envían a cocina o barra
-  const porEnviarSeleccion = (orden?.tickets ?? []).flatMap((t) => t.items)
-    .filter((i) => seleccion.includes(i.id) && i.estado === 'pendiente').map((i) => i.id);
-
-  const entregarSeleccion = async () => {
-    if (!orden || seleccion.length === 0) return;
-    setMas(false);
-    const res = await hacer(() => srv.entregarItems(orden.id, seleccion), true);
-    if (res) setSeleccion([]);
+  const nuevaCuenta = async () => {
+    if (!orden) return;
+    const res = await hacer(() => srv.crearTicket(orden.id));
+    if (res?.ticket_id) setTicketId(res.ticket_id);
   };
 
   const precuenta = async (deTicket: number | null) => {
@@ -354,7 +387,9 @@ export default function TerminalMesa() {
   // Igual que el servidor: primero se redondea el descuento y luego se resta
   const conDescuento = (bruto: number) => (descuento ? Math.round((bruto - Math.round(bruto * descuento) / 100) * 100) / 100 : bruto);
 
-  const abrirCobro = (soloSeleccion: boolean, todaLaMesa = false) => {
+  // Se cobra la cuenta completa (o toda la mesa), nunca producto por producto. En Frozenbar se
+  // cobra de una vez: no hace falta enviar las comandas antes
+  const abrirCobro = (todaLaMesa = false) => {
     if (!cajaId) return avisar('Elige la caja de esta tablet', 'Ve a Caja para elegirla.');
     setMas(false);
     if (todaLaMesa && orden) {
@@ -363,13 +398,7 @@ export default function TerminalMesa() {
       return;
     }
     if (!ticket) return;
-    if (soloSeleccion) {
-      const items = ticket.items.filter((i) => seleccion.includes(i.id) && !i.pagado);
-      if (items.length === 0) return avisar('Selecciona los productos a cobrar', 'Tócalos en la cuenta para marcarlos.');
-      setCobro({ titulo: `Cobrar ${items.length} producto(s)`, total: items.reduce((t, i) => t + i.subtotal, 0), ticketId: ticket.id, itemIds: items.map((i) => i.id) });
-    } else {
-      setCobro({ titulo: `Cobrar ${ticket.nombre}`, total: ticket.por_cobrar, ticketId: ticket.id });
-    }
+    setCobro({ titulo: `Cobrar ${ticket.nombre}`, total: ticket.por_cobrar, ticketId: ticket.id });
     uuidCobro.current = nuevoUuid();
   };
 
@@ -464,15 +493,16 @@ export default function TerminalMesa() {
     }} />
   );
 
+  // Mientras se abre sola (o si falló al abrir): el botón queda para reintentar
   if (!orden) {
     return (
       <SafeAreaView style={[e.pantalla, e.centro]}>
         {ventanaCobrada}
         <View style={e.abrir}>
           <Text style={e.titulo}>{terminal?.nombre}</Text>
-          <Text style={e.suave}>Mesa libre</Text>
+          <Text style={e.suave}>{ocupado ? 'Abriendo la mesa...' : 'Mesa libre'}</Text>
           <Boton titulo={`Abrir ${terminal?.nombre ?? 'mesa'}`} variante="exito" onPress={abrir} cargando={ocupado} />
-          <Boton titulo="Volver" variante="contorno" onPress={() => router.back()} />
+          <Boton titulo="Volver" variante="contorno" onPress={salir} />
         </View>
       </SafeAreaView>
     );
@@ -498,21 +528,21 @@ export default function TerminalMesa() {
       {!catalogo ? <Cargando /> : (
         <FlatList
           data={productos}
-          key={ancho ? 'a' : 'b'}
-          numColumns={ancho ? 3 : 2}
+          key={tresColumnas ? 'a' : 'b'}
+          numColumns={tresColumnas ? 3 : 2}
           keyExtractor={(p) => String(p.id)}
           columnWrapperStyle={{ gap: 10 }}
           contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
           ListEmptyComponent={<Text style={e.suave}>Sin productos</Text>}
           renderItem={({ item: p }) => (
             <Pressable onPress={() => tocarProducto(p)} onLongPress={() => tocarProducto(p, true)}
-              style={({ pressed }) => [e.producto, { maxWidth: ancho ? '32%' : '49%', borderTopColor: p.color ?? C.libre, opacity: agotado(p) ? 0.45 : pressed ? 0.7 : 1 }]}>
+              style={({ pressed }) => [e.producto, { maxWidth: tresColumnas ? '32%' : '49%', borderTopColor: p.color ?? C.libre, opacity: agotado(p) ? 0.45 : pressed ? 0.7 : 1 }]}>
               <Text style={e.productoNombre} numberOfLines={2}>{p.nombre}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                 <Text style={e.productoPrecio}>{dinero(p.precio)}{p.grupos.length > 0 ? ' +' : ''}</Text>
                 {agotado(p)
                   ? <Text style={{ fontSize: 13, color: C.peligro, fontWeight: '700' }}>Agotado</Text>
-                  // «Permitir vender sin existencia»: no se muestra, quedaría en negativo
+                  // «Permitir vender sin existencia»: la cantidad no dice nada (queda en negativo a propósito)
                   : verExistencias && !p.permite_sin_existencia && p.disponible !== null && p.disponible !== undefined && (
                     <Text style={[{ fontSize: 13, color: C.suave }, (p.bajo_minimo || p.disponible <= 0) && { color: C.peligro, fontWeight: '700' }]}>
                       {cantidad(p.disponible)}{p.permite_fraccion && p.unidad ? ` ${p.unidad}` : ''}
@@ -526,88 +556,78 @@ export default function TerminalMesa() {
     </View>
   );
 
+  // Una línea de la cuenta: tocarla la marca para moverla a otra cuenta (separar cuentas)
+  // Sin enviar: tocar abre la ventana para modificarlo y el bote lo borra (pregunta antes).
+  // Ya enviado: tocar lo marca para moverlo y el bote lo cancela (motivo y código del administrador).
+  // Dejarlo presionado también lo marca
+  const lineaItem = (i: (typeof itemsVisibles)[number]) => {
+    const est = ESTADOS_ITEM[i.estado];
+    const pendiente = i.estado === 'pendiente' && !i.pagado;
+    const producto = productoDe(i.producto_id);
+    const categoria = catalogo?.categorias.find((c) => producto?.categorias.includes(c.id))?.nombre ?? null;
+    const borrar = pendiente
+      ? async () => { if (await confirmar('¿Borrar del ticket?', `${cantidad(i.cantidad)} × ${i.nombre}${i.modificadores.length ? ` · ${i.modificadores.map(textoModificador).join(', ')}` : ''}`, 'Borrar')) quitarPendiente(i); }
+      : !i.pagado && i.estado !== 'cancelado' ? () => pedirCancelar(i) : undefined;
+    return (
+      <LineaTicket key={i.id} categoria={categoria} nombre={i.nombre} total={i.subtotal} cantidad={i.cantidad}
+        unidad={producto?.permite_fraccion ? producto.unidad : null}
+        onPress={pendiente ? () => { if (!ocupado) setEditandoExtras(i); } : () => alternar(i)}
+        onLongPress={() => alternar(i)} onBorrar={ocupado ? undefined : borrar}
+        elegida={seleccion.includes(i.id)} apagada={i.pagado}>
+        {i.modificadores.length > 0 && <Text style={e.suave}>{i.modificadores.map((m) => `+ ${textoModificador(m)}`).join(' · ')}</Text>}
+        {(i.texto_ajustes ?? []).length > 0 && <Text style={e.ajuste}>{i.texto_ajustes.map((t) => `! ${t}`).join(' · ')}</Text>}
+        {i.notas ? <Text style={e.nota}>“{i.notas}”</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Etiqueta texto={i.pagado ? 'Pagado' : est.texto} fondo={i.pagado ? '#DCFCE7' : est.fondo} color={i.pagado ? '#166534' : est.color} />
+          {i.area && <Text style={e.suave}>{i.area}</Text>}
+          {/* Quién lo agregó (queda en el reporte «Quién agregó cada producto») */}
+          <Text style={e.suave}>{i.hora}{i.usuario ? ` · ${i.usuario}` : ''}</Text>
+        </View>
+      </LineaTicket>
+    );
+  };
+
   const panelCuenta = (
     <View style={e.panelCuenta}>
-      {/* Todas las cuentas con su total: azules las abiertas, verdes las pagadas (se pueden mirar) */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={e.cuentas}>
-        <Pressable onPress={nuevaCuenta} style={[e.cuenta, e.cuentaNueva]} disabled={ocupado}>
-          <Text style={e.cuentaMas}>+</Text>
-          <Text style={e.cuentaNuevaTexto}>Cuenta</Text>
-        </Pressable>
+      {/* Las cuentas una debajo de otra: la elegida se abre con sus productos (azul abierta, verde pagada) */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={e.cuentas}>
         {[...abiertas, ...pagadas].map((t) => {
           const pagada = t.estado === 'pagado';
           const activa = pagada ? verPagada === t.id : !pagadaVista && ticketId === t.id;
+          const desplegada = activa && (pagada || !contraida);
+          const lineas = t.items.filter((i) => i.estado !== 'cancelado');
           return (
-            <Pressable key={t.id} style={[e.cuenta, activa && e.cuentaActiva]}
-              onLongPress={() => !pagada && setRenombrando({ id: t.id, nombre: t.nombre })} delayLongPress={400}
-              onPress={() => {
-                setSeleccion([]);
-                if (pagada) setVerPagada(t.id);
-                else { setVerPagada(null); setTicketId(t.id); }
-              }}>
-              <View style={[e.cuentaCabecera, { backgroundColor: pagada ? C.exito : C.libre }]}>
-                <Text style={e.cuentaNombre} numberOfLines={1}>{t.nombre}</Text>
-              </View>
-              <View style={e.cuentaCuerpo}>
-                <Text style={e.cuentaMonto}>{dinero(pagada ? t.total : t.por_cobrar)}</Text>
-                <Text style={e.cuentaEstado}>{pagada ? '(Pagado)' : `${t.items.filter((i) => i.estado !== 'cancelado').length} producto(s)`}</Text>
-              </View>
-            </Pressable>
+            <View key={t.id} style={[e.cuenta, activa && e.cuentaActiva]}>
+              <Pressable style={[e.cuentaCabecera, { borderLeftColor: pagada ? C.exito : C.libre }]}
+                onLongPress={() => !pagada && setRenombrando({ id: t.id, nombre: t.nombre })} delayLongPress={400}
+                onPress={() => {
+                  setSeleccion([]);
+                  if (pagada) setVerPagada(activa ? null : t.id);
+                  else if (activa) setContraida((c) => !c);
+                  else { setVerPagada(null); setTicketId(t.id); setContraida(false); }
+                }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={e.cuentaNombre} numberOfLines={1}>{t.nombre}</Text>
+                  <Text style={e.cuentaEstado}>{pagada ? 'Pagada' : `${lineas.length} producto(s)`}</Text>
+                </View>
+                <Text style={[e.cuentaMonto, pagada && { color: C.exito }]}>{dinero(pagada ? t.total : t.por_cobrar)}</Text>
+                <Text style={e.cuentaFlecha}>{desplegada ? '▾' : '▸'}</Text>
+              </Pressable>
+              {desplegada && (
+                <View style={e.cuentaItems}>
+                  {pagada && <Text style={e.avisoPagadaTexto}>Ya está pagada · solo para ver.</Text>}
+                  {lineas.length === 0
+                    ? <Text style={[e.suave, { padding: 12, textAlign: 'center' }]}>Toca un producto del menú para agregarlo a esta cuenta. Deja presionada la cuenta para cambiarle el nombre.</Text>
+                    : lineas.map(lineaItem)}
+                </View>
+              )}
+            </View>
           );
         })}
-      </ScrollView>
-      {pagadaVista && (
-        <Pressable onPress={() => setVerPagada(null)} style={e.avisoPagada}>
-          <Text style={e.avisoPagadaTexto}>{pagadaVista.nombre} ya está pagada · solo para ver. Toca aquí para volver a la cuenta abierta.</Text>
+        <Pressable onPress={nuevaCuenta} style={e.cuentaNueva} disabled={ocupado}>
+          <Text style={e.cuentaNuevaTexto}>+ Nueva cuenta</Text>
         </Pressable>
-      )}
-
-      <FlatList
-        data={itemsVisibles}
-        keyExtractor={(i) => String(i.id)}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
-        ListEmptyComponent={<Text style={[e.suave, { padding: 16, textAlign: 'center' }]}>Toca un producto para agregarlo a esta cuenta. Deja presionada la cuenta para cambiarle el nombre.</Text>}
-        renderItem={({ item: i }) => {
-          const est = ESTADOS_ITEM[i.estado];
-          const elegido = seleccion.includes(i.id);
-          return (
-            <Pressable onPress={() => alternar(i)} style={[e.linea, elegido && e.lineaElegida, i.pagado && { opacity: 0.5 }]}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={e.lineaNombre}>{cantidad(i.cantidad)} × {i.nombre}</Text>
-                {i.modificadores.length > 0 && <Text style={e.suave}>{i.modificadores.map((m) => `+ ${textoModificador(m)}`).join(' · ')}</Text>}
-                {(i.texto_ajustes ?? []).length > 0 && <Text style={e.ajuste}>{i.texto_ajustes.map((t) => `! ${t}`).join(' · ')}</Text>}
-                {i.notas ? <Text style={e.nota}>“{i.notas}”</Text> : null}
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Etiqueta texto={i.pagado ? 'Pagado' : est.texto} fondo={i.pagado ? '#DCFCE7' : est.fondo} color={i.pagado ? '#166534' : est.color} />
-                  {i.area && <Text style={e.suave}>{i.area}</Text>}
-                  {/* Quién lo agregó (queda en el reporte «Quién agregó cada producto») */}
-                  <Text style={e.suave}>{i.hora}{i.usuario ? ` · ${i.usuario}` : ''}</Text>
-                </View>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                <Text style={e.lineaMonto}>{dinero(i.subtotal)}</Text>
-                {i.estado === 'pendiente' ? (
-                  <>
-                    <View style={e.pasos}>
-                      <Pressable style={e.paso} onPress={() => cambiarCantidad(i, -1)} disabled={ocupado}><Text style={e.pasoTexto}>−</Text></Pressable>
-                      <Pressable style={e.paso} onPress={() => cambiarCantidad(i, 1)} disabled={ocupado}><Text style={e.pasoTexto}>+</Text></Pressable>
-                    </View>
-                    {(productoDe(i.producto_id)?.grupos.length ?? 0) > 0 && (
-                      <Pressable onPress={() => setEditandoExtras(i)} hitSlop={8}><Text style={e.enlace}>Cambiar extras</Text></Pressable>
-                    )}
-                    {recetaDe(i.producto_id).length > 0 && (
-                      <Pressable onPress={() => setAjustando(i)} hitSlop={8}><Text style={e.enlace}>Ingredientes</Text></Pressable>
-                    )}
-                  </>
-                ) : !i.pagado && i.estado !== 'cancelado' ? (
-                  <Pressable onPress={() => pedirCancelar(i)} hitSlop={8}><Text style={e.quitar}>Cancelar</Text></Pressable>
-                ) : null}
-              </View>
-            </Pressable>
-          );
-        }}
-      />
+      </ScrollView>
 
       <View style={e.totales}>
         <Text style={e.suave}>{ticket?.nombre} · por cobrar</Text>
@@ -618,11 +638,11 @@ export default function TerminalMesa() {
           <Text style={e.descuento}>Descuento {descuento}% en el próximo cobro · tocar para quitar</Text>
         </Pressable>
       ) : null}
-      {seleccion.length > 0 && <Text style={e.seleccion}>{seleccion.length} seleccionado(s) · usa «Más» para moverlos, entregarlos o cobrarlos</Text>}
+      {seleccion.length > 0 && <Text style={e.seleccion}>{seleccion.length} seleccionado(s) · usa «Más» para moverlos a otra cuenta (deja presionado uno sin enviar para marcarlo)</Text>}
 
       <View style={e.acciones}>
         <Boton estilo={{ flex: 1 }} titulo={`Enviar (${orden.totales.por_enviar})`} onPress={() => enviar()} deshabilitado={orden.totales.por_enviar === 0 || ocupado} />
-        <Boton estilo={{ flex: 1 }} titulo="Cobrar" variante="exito" onPress={() => abrirCobro(false)} deshabilitado={!ticket || ticket.por_cobrar <= 0 || ocupado} />
+        <Boton estilo={{ flex: 1 }} titulo="Cobrar" variante="exito" onPress={() => abrirCobro()} deshabilitado={!ticket || ticket.por_cobrar <= 0 || ocupado} />
         <Boton titulo="Más" variante="contorno" onPress={() => setMas(true)} />
       </View>
     </View>
@@ -631,11 +651,11 @@ export default function TerminalMesa() {
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <View style={e.cabecera}>
-        <Boton titulo="‹ Mesas" variante="contorno" chico onPress={() => router.back()} />
+        <Boton titulo="‹ Mesas" variante="contorno" chico onPress={salir} />
         <View style={{ flex: 1 }}>
           <Text style={e.titulo}>{orden.terminal.nombre}</Text>
           <Text style={e.suave}>
-            {orden.usuario} · {transcurrido(orden.abierta_at, ahora)}
+            {orden.usuario} · {orden.enviada_at ? transcurrido(orden.enviada_at, ahora) : 'sin enviar'}
             {pagadas.length > 0 ? ` · ${pagadas.length} cuenta(s) pagada(s)` : ''}
           </Text>
         </View>
@@ -668,6 +688,7 @@ export default function TerminalMesa() {
       <ModificadoresModal producto={conExtras} grupos={catalogo?.grupos ?? []} onCerrar={() => setConExtras(null)} onAgregar={agregar} />
       <ModificadoresModal producto={editandoExtras ? productoDe(editandoExtras.producto_id) : null} grupos={catalogo?.grupos ?? []}
         inicial={editandoExtras ? { modificadores: idsModificadores(editandoExtras.modificadores), cantidad: editandoExtras.cantidad, notas: editandoExtras.notas ?? '' } : null}
+        onIngredientes={editandoExtras && recetaDe(editandoExtras.producto_id).length ? () => { setAjustando(editandoExtras); setEditandoExtras(null); } : undefined}
         onCerrar={() => setEditandoExtras(null)} onAgregar={guardarExtras} />
 
       {ventanaCobrada}
@@ -729,32 +750,26 @@ export default function TerminalMesa() {
       <Ventana visible={mas} titulo="Más opciones" onCerrar={() => setMas(false)} ancho={480}>
         {seleccion.length > 0 && (
           <>
-            <Text style={e.grupo}>Con lo seleccionado ({seleccion.length})</Text>
-            {porEnviarSeleccion.length > 0 && (
-              <Boton titulo={`Enviar solo ${porEnviarSeleccion.length === seleccion.length ? 'lo seleccionado' : `${porEnviarSeleccion.length} sin enviar`}`}
-                onPress={() => enviar(porEnviarSeleccion)} />
-            )}
-            <Boton titulo="Cobrar solo lo seleccionado" variante="exito" onPress={() => abrirCobro(true)} />
-            <Boton titulo="Marcar entregados" variante="contorno" onPress={entregarSeleccion} />
+            <Text style={e.grupo}>Mover lo seleccionado ({seleccion.length})</Text>
             {abiertas.filter((t) => t.id !== ticketId).map((t) => (
               <Boton key={t.id} titulo={`Mover a ${t.nombre}`} variante="contorno" onPress={() => moverA(t.id)} />
             ))}
             <Boton titulo="Mover a una cuenta nueva" variante="contorno" onPress={moverANueva} />
           </>
         )}
+        {/* El nombre de la cuenta se cambia dejándola presionada */}
         <Text style={e.grupo}>Cuenta y mesa</Text>
-        {ticket && !pagadaVista && (
-          <Boton titulo={`Cambiar nombre de ${ticket.nombre}`} variante="contorno"
-            onPress={() => { setMas(false); setRenombrando({ id: ticket.id, nombre: ticket.nombre }); }} />
-        )}
         {ticket && !pagadaVista && abiertas.length > 1 && (
           <Boton titulo={`Borrar ${ticket.nombre}`} variante="peligro" onPress={borrarCuenta} />
         )}
         {abiertas.filter((t) => t.por_cobrar > 0).length > 1 && (
-          <Boton titulo={`Cobrar toda la mesa · ${dinero(orden.totales.por_cobrar)}`} variante="exito" onPress={() => abrirCobro(false, true)} />
+          <Boton titulo={`Cobrar toda la mesa · ${dinero(orden.totales.por_cobrar)}`} variante="exito" onPress={() => abrirCobro(true)} />
         )}
-        <Boton titulo={descuento ? `Descuento ${descuento}% (cambiar)` : 'Descuento'} variante="contorno"
-          onPress={() => { setMas(false); setTextoDescuento(descuento ? String(descuento) : ''); setPidiendoDescuento(true); }} />
+        {/* Sin «pos.descuento» (meseros) no se ofrece descuento */}
+        {puede('pos.descuento') && (
+          <Boton titulo={descuento ? `Descuento ${descuento}% (cambiar)` : 'Descuento'} variante="contorno"
+            onPress={() => { setMas(false); setTextoDescuento(descuento ? String(descuento) : ''); setPidiendoDescuento(true); }} />
+        )}
         <Boton titulo={`Precuenta de ${ticket?.nombre ?? 'la cuenta'}`} variante="contorno" onPress={() => precuenta(ticketId)} deshabilitado={!ticket} />
         {abiertas.length > 1 && <Boton titulo="Precuenta de toda la mesa" variante="contorno" onPress={() => precuenta(null)} />}
         {ticket && (
@@ -846,21 +861,19 @@ const e = StyleSheet.create({
   productoNombre: { fontSize: 15, fontWeight: '700', color: C.texto },
   productoPrecio: { fontSize: 16, fontWeight: '800', color: C.primario },
   panelCuenta: { flex: 1, backgroundColor: '#fff', borderRadius: radio, borderWidth: 1, borderColor: C.borde, padding: 10, gap: 8 },
-  cuentas: { gap: 8, paddingBottom: 2 },
-  cuenta: { width: 116, borderRadius: radio, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#fff', overflow: 'hidden' },
-  cuentaActiva: { borderColor: C.texto },
-  cuentaCabecera: { paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center' },
-  cuentaCuerpo: { paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', backgroundColor: '#F9FAFB' },
-  cuentaNombre: { fontWeight: '700', color: '#fff' },
-  cuentaMonto: { fontSize: 16, fontWeight: '800', color: C.texto },
+  cuentas: { gap: 8, paddingBottom: 4 },
+  cuenta: { borderRadius: radio, borderWidth: 1, borderColor: C.borde, backgroundColor: '#fff', overflow: 'hidden' },
+  cuentaActiva: { borderColor: C.texto, borderWidth: 2 },
+  cuentaCabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 56, borderLeftWidth: 6, backgroundColor: '#F9FAFB' },
+  cuentaNombre: { fontSize: 16, fontWeight: '700', color: C.texto },
+  cuentaMonto: { fontSize: 17, fontWeight: '800', color: C.texto },
   cuentaEstado: { fontSize: 12, color: C.suave },
-  cuentaNueva: { alignItems: 'center', justifyContent: 'center', borderColor: C.borde, borderStyle: 'dashed', width: 90 },
-  cuentaMas: { fontSize: 26, fontWeight: '700', color: C.libre },
-  cuentaNuevaTexto: { fontWeight: '700', color: C.libre },
-  avisoPagada: { padding: 10, borderRadius: radio, backgroundColor: '#DCFCE7' },
-  avisoPagadaTexto: { color: '#166534', fontWeight: '600' },
+  cuentaFlecha: { fontSize: 18, color: C.suave, width: 18, textAlign: 'center' },
+  cuentaItems: { padding: 8, gap: 8 },
+  cuentaNueva: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radio, borderWidth: 1, borderStyle: 'dashed', borderColor: C.libre },
+  cuentaNuevaTexto: { fontSize: 15, fontWeight: '700', color: C.libre },
+  avisoPagadaTexto: { color: '#166534', fontWeight: '600', paddingHorizontal: 4 },
   linea: { flexDirection: 'row', gap: 10, padding: 10, borderRadius: radio, borderWidth: 1, borderColor: C.borde },
-  lineaElegida: { borderColor: C.primario, backgroundColor: '#EFF6FF' },
   lineaNombre: { fontSize: 15, fontWeight: '600', color: C.texto },
   lineaMonto: { fontSize: 15, fontWeight: '700', color: C.texto },
   nota: { fontSize: 13, color: C.aviso, fontStyle: 'italic' },
@@ -875,6 +888,7 @@ const e = StyleSheet.create({
   totales: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderColor: C.borde },
   total: { fontSize: 24, fontWeight: '800', color: C.texto },
   seleccion: { fontSize: 13, color: C.primario },
+  lineaElegida: { borderColor: C.primario, backgroundColor: '#EFF6FF' },
   acciones: { flexDirection: 'row', gap: 8 },
   comanda: { borderWidth: 1, borderColor: C.borde, borderLeftWidth: 5, borderRadius: radio, padding: 12, gap: 6 },
   comandaItem: { fontSize: 15, color: C.texto },

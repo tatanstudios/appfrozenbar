@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -100,6 +100,9 @@ export default function Login() {
           keyboardType="email-address" textContentType="username" />
         <Campo etiqueta="Contraseña" value={password} onChangeText={setPassword} secureTextEntry
           textContentType="password" onSubmitEditing={enviar} />
+        <Pressable onPress={() => router.push('/recuperar' as Href)} hitSlop={8} style={e.olvido}>
+          <Text style={e.enlace}>¿Olvidaste tu contraseña?</Text>
+        </Pressable>
         {error ? <Text style={e.error}>{error}</Text> : null}
         <Boton titulo="Entrar" onPress={enviar} cargando={cargando} />
         {tabletRegistrada ? (
@@ -130,6 +133,7 @@ const e = StyleSheet.create({
   titulo: { fontSize: 24, fontWeight: '700', color: C.marca, textAlign: 'center' },
   error: { color: C.peligro, fontSize: 14, textAlign: 'center' },
   enlace: { color: C.primario, fontSize: 13, textAlign: 'center' },
+  olvido: { alignSelf: 'flex-end', marginTop: -6 },
   sub: { fontSize: 15, color: C.suave, textAlign: 'center' },
   nota: { fontSize: 12, color: C.suave, textAlign: 'center' },
   puntos: { flexDirection: 'row', justifyContent: 'center', gap: 14, paddingVertical: 4 },

@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 
 import { AyudaClases } from '@/components/catalogo/ayudaClases';
 import { BloquesProducto } from '@/components/catalogo/bloquesProducto';
-import { Interruptor, Opciones, OpcionesBuscables, Seccion } from '@/components/formulario';
+import { Interruptor, Opciones, SelectBuscable, Seccion } from '@/components/formulario';
 import { Boton, Campo, Etiqueta, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
@@ -179,8 +179,8 @@ function FormProducto({ producto, usados = [], onCerrar, onGuardado }: { product
         onCambiar={(c) => cambiar({ clase: c, ...(producto ? {} : sugeridoPorClase(c)) })} />
 
       <Seccion titulo="Unidad de medida *" />
-      <OpcionesBuscables opciones={opcionesUnidad} valor={d.unidad_medida_id} onCambiar={(id) => cambiar({ unidad_medida_id: id })}
-        placeholder="Buscar unidad (libra, ml, fardo...)" />
+      <SelectBuscable opciones={opcionesUnidad} valor={d.unidad_medida_id} onCambiar={(id) => cambiar({ unidad_medida_id: id })}
+        placeholder="Elegir unidad de medida" buscarTexto="Buscar unidad (libra, ml, fardo...)" />
       <Text style={e.suave}>Consejo: los insumos que se gastan por poquito (azúcar, leche) conviene llevarlos en gramos o mililitros.</Text>
 
       <Seccion titulo="Cómo se maneja" />
@@ -241,7 +241,7 @@ function FormProducto({ producto, usados = [], onCerrar, onGuardado }: { product
       {producto && <Interruptor titulo="Activo" detalle="Si lo apagas deja de aparecer en ventas y compras" valor={d.activo} onCambiar={(v) => cambiar({ activo: v })} />}
 
       {/* Bloques de extras (Tipo de leche, Salsa...) como en las apps de delivery; un producto nuevo se guarda primero */}
-      {llevaExtras && puede('mesas.configurar') && (
+      {llevaExtras && (puede('mesas.configurar') || puede('productos.gestionar')) && (
         <>
           <Seccion titulo="Extras (modificadores)" />
           {producto ? <BloquesProducto productoId={producto.id} nombre={d.nombre || producto.nombre} />

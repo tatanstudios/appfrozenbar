@@ -8,6 +8,7 @@ import { BuscarCliente } from '@/components/clientes';
 import { CobroModal, Pago } from '@/components/cobro';
 import { Encabezado } from '@/components/encabezado';
 import { IngredientesModal } from '@/components/ingredientes';
+import { LineaTicket } from '@/components/lineaTicket';
 import { ModificadoresModal } from '@/components/modificadores';
 import { mismosIds } from '@/lib/modificadores';
 import { PedidosMostrador } from '@/components/pedidosMostrador';
@@ -21,6 +22,7 @@ import { cantidad, dinero, nuevoUuid } from '@/lib/formato';
 import * as op from '@/lib/operaciones';
 import { esErrorDeRed, useConexion, VentaEnCola } from '@/lib/conexion';
 import { getCatalogosCaja, getTurnoActual } from '@/lib/servicios';
+import { VentaRapidaConfig } from '@/components/ventaRapidaConfig';
 import { actualizarConfiguracionImpresion, imprimirVentaOffline } from '@/lib/impresion/offline';
 import { construirVentaOffline } from '@/lib/ventaOffline';
 import * as almacen from '@/lib/storage';
@@ -63,7 +65,12 @@ export default function VentaRapida() {
   const [ultimaOffline, setUltimaOffline] = useState<VentaEnCola | null>(null);
   const verExistencias = puede('pos.ver_existencias');
   const { width } = useWindowDimensions();
-  const ancho = width >= 900;
+  // Tablet (también en vertical): productos a la izquierda y la venta a la derecha, como en Mesas
+  const ancho = width >= 600;
+  const tresColumnas = width >= 1000;
+  const [configurando, setConfigurando] = useState(false);
+  // Tocar «Venta actual» contrae o despliega sus productos; al agregar algo se despliega
+  const [contraida, setContraida] = useState(false);
 
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [metodos, setMetodos] = useState<MetodoPago[]>([]);
@@ -190,7 +197,9 @@ export default function VentaRapida() {
 
   const productos = useMemo(() => {
     const t = sinTildes(busqueda.trim());
+    // Sin buscar: solo lo elegido para Venta rápida; al buscar (o escanear) se encuentra todo
     return (catalogo?.productos ?? []).filter((p) =>
+      (t || p.en_venta_rapida !== false) &&
       (!categoria || p.categorias.includes(categoria)) &&
       (!t || sinTildes(p.nombre).includes(t) || p.sku?.toLowerCase() === t || p.codigo_barras === t));
   }, [catalogo, categoria, busqueda]);
@@ -227,9 +236,11 @@ export default function VentaRapida() {
   // Aviso breve al agregar («✓ 1 × Americano agregado a la venta») para no tener que ir a la pestaña Venta
   const agregados = useAvisosAgregado();
   const avisarAgregado = (p: op.ProductoPos, n: number) => {
-    // Por ahora sin aviso al agregar. Para volverlo a mostrar:
+    // Por ahora sin aviso al agregar (lo pidió el negocio). Para volverlo a mostrar:
     // agregados.mostrar(`✓ ${cantidad(n)} × ${p.nombre} agregado ${agregandoA ? `al pedido de ${agregandoA.nombre}` : 'a la venta'}`);
-    void p; void n; void agregados;
+    void n;
+    // Agregado: el buscador queda limpio para el siguiente producto
+    setBusqueda('');
   };
 
   const sumarSimple = (p: op.ProductoPos, n: number) => setLineas((ls) => {
@@ -242,6 +253,7 @@ export default function VentaRapida() {
   // Con extras configurados (Leche, Endulzante...) primero se eligen; si no, se suma directo
   const agregar = (p: op.ProductoPos) => {
     if (!cabe(p, 1)) return;
+    setContraida(false);
     if (p.grupos?.length) setConExtras(p);
     else { sumarSimple(p, 1); avisarAgregado(p, 1); }
   };
@@ -252,6 +264,7 @@ export default function VentaRapida() {
     setConExtras(null);
     setEditando(null);
     if (!p || !cabe(p, item.cantidad, previa?.clave)) return;
+    setContraida(false);
     const mods = item.modificadores ?? [];
     // Un id repetido es la opción pedida varias veces: cobra cada una y se muestra «Huevo extra ×2»
     const opciones = (catalogo?.grupos ?? []).flatMap((g) => g.opciones)
@@ -283,6 +296,13 @@ export default function VentaRapida() {
     });
   };
 
+  const categoriaDe = (p: op.ProductoPos) => catalogo?.categorias.find((c) => p.categorias.includes(c.id))?.nombre ?? null;
+
+  const borrarLinea = async (l: Linea) => {
+    if (!(await confirmar('¿Borrar del ticket?', `${cantidad(l.cantidad)} × ${l.producto.nombre}${detalleDe(l) ? ` · ${detalleDe(l)}` : ''}`, 'Borrar'))) return;
+    setLineas((ls) => ls.filter((x) => x.clave !== l.clave));
+  };
+
   const editarLinea = (l: Linea) => {
     setEditando(l);
     setConExtras(l.producto);
@@ -301,12 +321,6 @@ export default function VentaRapida() {
     setLineas((ls) => ls.map((l) => (l.clave === linea.clave
       ? { ...l, ajustes: completos, clave: l.clave === simple(l.producto) && completos.length ? nuevoUuid() : l.clave }
       : l)));
-  };
-
-  const cambiar = (clave: string, delta: number) => {
-    const linea = lineas.find((l) => l.clave === clave);
-    if (linea && delta > 0 && !cabe(linea.producto, delta)) return;
-    setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, cantidad: l.cantidad + delta } : l)).filter((l) => l.cantidad > 0));
   };
 
   const vaciar = async () => {
@@ -457,7 +471,7 @@ export default function VentaRapida() {
       <TextInput style={e.buscar} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar producto o código" placeholderTextColor={C.tenue} />
       {/* Todas las categorías a la vista: pasan a otra fila si no caben */}
       <View style={e.categorias}>
-        {[{ id: 0, nombre: 'Todo' }, ...catalogo.categorias].map((c) => {
+        {[{ id: 0, nombre: 'Todo' }, ...catalogo.categorias.filter((c) => catalogo.productos.some((p) => p.en_venta_rapida !== false && p.categorias.includes(c.id)))].map((c) => {
           const activa = (categoria ?? 0) === c.id;
           return (
             <Pressable key={c.id} onPress={() => setCategoria(c.id || null)} style={[e.chip, activa && e.chipActivo]}>
@@ -468,19 +482,19 @@ export default function VentaRapida() {
       </View>
       <FlatList
         data={productos}
-        key={ancho ? 'a' : 'b'}
-        numColumns={ancho ? 3 : 2}
+        key={tresColumnas ? 'a' : 'b'}
+        numColumns={tresColumnas ? 3 : 2}
         keyExtractor={(p) => String(p.id)}
         columnWrapperStyle={{ gap: 10 }}
         contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
         renderItem={({ item: p }) => (
-          <Pressable onPress={() => agregar(p)} style={({ pressed }) => [e.producto, { maxWidth: ancho ? '32%' : '49%', borderTopColor: p.color ?? C.primario, opacity: agotado(p) ? 0.45 : pressed ? 0.7 : 1 }]}>
+          <Pressable onPress={() => agregar(p)} style={({ pressed }) => [e.producto, { maxWidth: tresColumnas ? '32%' : '49%', borderTopColor: p.color ?? C.primario, opacity: agotado(p) ? 0.45 : pressed ? 0.7 : 1 }]}>
             <Text style={e.productoNombre} numberOfLines={2}>{p.nombre}</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
               <Text style={e.productoPrecio}>{p.consumo_interno ? 'Consumo interno' : dinero(p.precio)}</Text>
               {agotado(p)
                 ? <Text style={[e.suave, { color: C.peligro, fontWeight: '700' }]}>Agotado</Text>
-                // «Permitir vender sin existencia»: no se muestra, quedaría en negativo
+                // «Permitir vender sin existencia»: la cantidad no dice nada (queda en negativo a propósito)
                 : p.controla_stock && !p.permite_sin_existencia && verExistencias && <Text style={[e.suave, p.bajo_minimo && { color: C.peligro }]}>{cantidad(p.stock ?? 0)}</Text>}
             </View>
           </Pressable>
@@ -492,35 +506,25 @@ export default function VentaRapida() {
   const panelCarrito = (
     <View style={e.carrito}>
       <View style={e.linea}>
-        <Text style={e.subtitulo}>Venta actual</Text>
+        <Pressable onPress={() => setContraida((c) => !c)} disabled={lineas.length === 0} hitSlop={8} style={e.cabeceraVenta}>
+          <Text style={e.subtitulo}>Venta actual</Text>
+          {lineas.length > 0 && <Text style={e.suave}>{lineas.length} producto(s) {contraida ? '▸' : '▾'}</Text>}
+        </Pressable>
         {lineas.length > 0 && <Pressable onPress={vaciar} hitSlop={8}><Text style={{ color: C.peligro, fontWeight: '600' }}>Vaciar</Text></Pressable>}
       </View>
       <FlatList
-        data={lineas}
+        data={contraida ? [] : lineas}
         keyExtractor={(l) => l.clave}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 8 }}
-        ListEmptyComponent={<Text style={[e.suave, { textAlign: 'center', padding: 16 }]}>Toca los productos para agregarlos</Text>}
+        ListEmptyComponent={<Text style={[e.suave, { textAlign: 'center', padding: 16 }]}>{lineas.length ? 'Toca «Venta actual» para ver los productos' : 'Toca los productos para agregarlos'}</Text>}
         renderItem={({ item: l }) => (
-          <View style={e.item}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Pressable onPress={() => editarLinea(l)} hitSlop={4}>
-                <Text style={e.itemNombre}>{l.producto.nombre} <Text style={e.editar}>✎</Text></Text>
-              </Pressable>
-              {detalleDe(l) !== '' && <Text style={e.extras}>{detalleDe(l)}</Text>}
-              {l.notas && <Text style={e.suave}>Nota: {l.notas}</Text>}
-              <Text style={e.suave}>{dinero(l.precio)} c/u{l.producto.area ? ` · ${l.producto.area}` : ''}</Text>
-              {l.producto.receta?.length > 0 && (
-                <Pressable onPress={() => setAjustando(l)} hitSlop={6} style={e.ingredientes}>
-                  <Text style={e.ingredientesTexto}>{l.ajustes.length ? 'Cambiar ingredientes' : 'Ingredientes'}</Text>
-                </Pressable>
-              )}
-            </View>
-            <Pressable style={e.paso} onPress={() => cambiar(l.clave, -1)}><Text style={e.pasoTexto}>−</Text></Pressable>
-            <Text style={e.numero}>{cantidad(l.cantidad)}</Text>
-            <Pressable style={e.paso} onPress={() => cambiar(l.clave, 1)}><Text style={e.pasoTexto}>+</Text></Pressable>
-            <Text style={e.itemTotal}>{dinero(l.precio * l.cantidad)}</Text>
-          </View>
+          <LineaTicket categoria={categoriaDe(l.producto)} nombre={l.producto.nombre} total={l.precio * l.cantidad}
+            cantidad={l.cantidad} unidad={l.producto.permite_fraccion ? l.producto.unidad : null}
+            onPress={() => editarLinea(l)} onBorrar={() => borrarLinea(l)}>
+            {detalleDe(l) !== '' && <Text style={e.extras}>{detalleDe(l)}</Text>}
+            {l.notas && <Text style={e.suave}>Nota: {l.notas}</Text>}
+          </LineaTicket>
         )}
       />
       {encargo && (
@@ -554,12 +558,15 @@ export default function VentaRapida() {
         </View>
       ))}
       <View style={e.linea}>
-        <Pressable onPress={() => { setTextoDescuento(descuento ? String(descuento) : ''); setPidiendoDescuento(true); }}
-          disabled={lineas.length === 0 || !!agregandoA} hitSlop={6}>
-          <Text style={[e.descuento, (lineas.length === 0 || agregandoA) && { opacity: 0.4 }]}>
-            {descuento ? `Descuento ${descuento}% · cambiar` : '% Descuento'}
-          </Text>
-        </Pressable>
+        {/* Sin «pos.descuento» (meseros) no se ofrece descuento */}
+        {puede('pos.descuento') ? (
+          <Pressable onPress={() => { setTextoDescuento(descuento ? String(descuento) : ''); setPidiendoDescuento(true); }}
+            disabled={lineas.length === 0 || !!agregandoA} hitSlop={6}>
+            <Text style={[e.descuento, (lineas.length === 0 || agregandoA) && { opacity: 0.4 }]}>
+              {descuento ? `Descuento ${descuento}% · cambiar` : '% Descuento'}
+            </Text>
+          </Pressable>
+        ) : <View />}
         <View style={{ alignItems: 'flex-end' }}>
           {descuento || anticipo ? <Text style={[e.suave, { textDecorationLine: 'line-through' }]}>{dinero(total)}</Text> : null}
           <Text style={e.total}>{dinero(aCobrar)}</Text>
@@ -575,9 +582,12 @@ export default function VentaRapida() {
           <Boton titulo={`Enviar a ${agregandoA.nombre} · ${dinero(total)}`} deshabilitado={lineas.length === 0} cargando={enviando} onPress={enviarPedido} />
         </>
       ) : (
+        // En Frozenbar se cobra de una vez; «Enviar comanda» deja el pedido para cobrarlo después
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Boton estilo={{ flex: 1 }} titulo="Enviar comanda" variante="contorno" deshabilitado={lineas.length === 0 || !!encargo}
-            onPress={() => (enLinea ? setPidiendoNombre(true) : avisar('Sin conexión con el servidor', 'Las comandas por cobrar necesitan conexión. Puedes cobrar la venta ahora: se guarda en la tablet.'))} />
+          {!encargo && (
+            <Boton estilo={{ flex: 1 }} titulo="Enviar comanda" variante="contorno" deshabilitado={lineas.length === 0}
+              onPress={() => (enLinea ? setPidiendoNombre(true) : avisar('Sin conexión con el servidor', 'Las comandas por cobrar necesitan conexión. Puedes cobrar la venta ahora: se guarda en la tablet.'))} />
+          )}
           <Boton estilo={{ flex: 1 }} titulo={`Cobrar ${dinero(aCobrar)}`} variante="exito" deshabilitado={lineas.length === 0} onPress={() => setAbierto(true)} />
         </View>
       )}
@@ -587,8 +597,19 @@ export default function VentaRapida() {
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <Encabezado titulo="Venta rápida" subtitulo={ultima ? `Última: ${ultima.numero} · ${dinero(ultima.total)}${ultima.cambio > 0 ? ` · cambio ${dinero(ultima.cambio)}` : ''}` : 'Mostrador'}
-        derecha={<Boton titulo={`Por cobrar (${pedidos.length})`} chico variante={pedidos.length ? 'primario' : 'contorno'}
-          onPress={() => (enLinea ? (cargarPedidos(), setVerPedidos(true)) : avisar('Sin conexión con el servidor', 'Los pedidos por cobrar se ven cuando vuelva la conexión.'))} />} />
+        derecha={
+          <>
+            {/* Solo el administrador elige qué productos salen en Venta rápida */}
+            {puede('configuracion.gestionar') && (
+              <Boton titulo="Elegir productos" chico variante="contorno"
+                onPress={() => (enLinea ? setConfigurando(true) : avisar('Sin conexión con el servidor', 'Para elegir los productos de venta rápida hace falta conexión.'))} />
+            )}
+            <Boton titulo={`Por cobrar (${pedidos.length})`} chico variante={pedidos.length ? 'primario' : 'contorno'}
+              onPress={() => (enLinea ? (cargarPedidos(), setVerPedidos(true)) : avisar('Sin conexión con el servidor', 'Los pedidos por cobrar se ven cuando vuelva la conexión.'))} />
+          </>
+        } />
+      {configurando && <VentaRapidaConfig visible productos={catalogo.productos} categorias={catalogo.categorias} actual={catalogo.venta_rapida}
+        onCerrar={() => setConfigurando(false)} onGuardado={() => { setCategoria(null); cargarCatalogo(); }} />}
 
       {!ancho && (
         <View style={e.pestanas}>
@@ -653,6 +674,7 @@ export default function VentaRapida() {
 
       <ModificadoresModal producto={conExtras} grupos={catalogo.grupos ?? []} onAgregar={agregarConExtras}
         inicial={editando ? { modificadores: editando.modificadores, cantidad: editando.cantidad, notas: editando.notas } : null}
+        onIngredientes={editando?.producto.receta?.length ? () => { setAjustando(editando); setConExtras(null); setEditando(null); } : undefined}
         onCerrar={() => { setConExtras(null); setEditando(null); }} />
 
       <IngredientesModal visible={!!ajustando} titulo={ajustando?.producto.nombre ?? ''} receta={ajustando?.producto.receta ?? []}
@@ -676,6 +698,7 @@ const e = StyleSheet.create({
   productoPrecio: { fontSize: 16, fontWeight: '800', color: C.primario },
   carrito: { flex: 1, backgroundColor: '#fff', borderRadius: radio, borderWidth: 1, borderColor: C.borde, padding: 12, gap: 10 },
   linea: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cabeceraVenta: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flex: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: radio, borderWidth: 1, borderColor: C.borde },
   itemNombre: { fontSize: 15, fontWeight: '600', color: C.texto },
   editar: { fontSize: 14, color: C.primario },

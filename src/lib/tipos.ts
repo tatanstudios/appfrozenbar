@@ -25,6 +25,7 @@ export interface TerminalMapa {
     id: number;
     numero: string;
     abierta_at: string;
+    enviada_at: string | null; // primera comanda enviada: desde ahí corre el tiempo (null = nada enviado)
     comensales: number | null;
     usuario: string | null;
     tickets: string[];
@@ -106,6 +107,7 @@ export interface Orden {
   usuario: string | null;
   notas: string | null;
   abierta_at: string;
+  enviada_at: string | null; // primera comanda enviada: desde ahí corre el tiempo (null = nada enviado)
   tickets: TicketOrden[];
   comandas: Comanda[];
   totales: { total: number; cobrado: number; por_cobrar: number; por_enviar: number; listos: number };

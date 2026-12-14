@@ -18,13 +18,20 @@ export interface ProductoPos {
   consumo_interno: boolean; area: string | null; stock: number | null; bajo_minimo: boolean;
   grupos: number[]; receta: IngredienteReceta[];
   alcanza?: number | null; // platos con receta: cuántos alcanzan con los insumos (null = sin límite)
+  en_venta_rapida?: boolean; // sale en Venta rápida (lo elige el administrador); sin dato = sí
 }
 
 export const getCatalogoPos = () =>
   api.get<{
     productos: ProductoPos[]; categorias: { id: number; nombre: string }[]; grupos: GrupoModificador[];
     permitir_stock_negativo?: boolean;
+    venta_rapida?: VentaRapidaConfig;
   }>('/pos/catalogo');
+
+// Qué sale en Venta rápida: categorías completas y productos sueltos (las dos vacías = todo el menú)
+export interface VentaRapidaConfig { categorias: number[]; productos: number[] }
+export const guardarVentaRapida = (datos: VentaRapidaConfig) =>
+  api.put<{ message: string; venta_rapida: VentaRapidaConfig }>('/pos/venta-rapida', datos);
 
 export const registrarVenta = (datos: {
   uuid: string; caja_id: number;
@@ -117,6 +124,18 @@ export interface TurnoDetalle {
 export const getTurnoCaja = (cajaId: number) =>
   api.get<{ caja: { id: number; nombre: string } } & Partial<TurnoDetalle> & { turno: TurnoDetalle['turno'] | null; turno_ajeno?: boolean }>(`/caja/turno-actual?caja_id=${cajaId}`);
 
+
+// Detalle completo de cualquier turno (monitor de cajas / historial): además del resumen y los
+// movimientos trae los arqueos y lo registrado fuera de caja (compras, gastos, producción, mermas…)
+export interface ArqueoTurno {
+  id: number; tipo: string; fecha: string; total_contado: number; efectivo_esperado: number | null; diferencia: number | null;
+  observaciones: string | null; usuario: string | null;
+}
+export interface RegistroTurno {
+  tipo: string; id: number; numero: string | null; descripcion: string; monto: number | null; usuario: string | null; fecha: string; anulado: boolean;
+}
+export const getTurnoDetalle = (turnoId: number) =>
+  api.get<TurnoDetalle & { arqueos: ArqueoTurno[]; registros: RegistroTurno[] }>(`/caja/turnos/${turnoId}`);
 
 export const registrarMovimiento = (turnoId: number, datos: { uuid: string; tipo: 'ingreso' | 'egreso'; monto: number; concepto: string }) =>
   api.post<{ message: string }>(`/caja/turnos/${turnoId}/movimientos`, datos);
@@ -629,3 +648,26 @@ export interface PermisosManuales {
 }
 export const getPermisosManuales = () => api.get<PermisosManuales>('/manuales/permisos');
 export const guardarPermisosManuales = (rolId: number, manuales: string[]) => api.put<{ message: string }>(`/manuales/permisos/${rolId}`, { manuales });
+
+// ── Monitor de cajas (administrador): todas las cajas en vivo ──
+export interface MonitorMetodo { metodo_pago_id: number | null; nombre: string; afecta_efectivo: boolean; entradas: number; salidas: number; neto: number }
+interface MonitorTotales { ventas: number; devoluciones: number; ingresos: number; egresos: number; num_ventas: number }
+export interface MonitorCaja {
+  id: number; nombre: string; activo: boolean; estado: 'abierta' | 'cerrada'; efectivo_en_gaveta: number | null;
+  turno: (MonitorTotales & {
+    id: number; usuario_apertura: string | null; abierto_at: string; fondo_inicial: number; efectivo_esperado: number;
+    por_metodo: MonitorMetodo[]; ventas_por_usuario: { usuario: string | null; cantidad: number; total: number }[];
+    ultimo_arqueo: { fecha: string; total_contado: number; diferencia: number } | null; ultimo_movimiento: string | null;
+  }) | null;
+  ultimo_cierre: { id: number; cerrado_at: string | null; cerro: string | null; total_ventas: number; efectivo_contado: number | null; diferencia: number | null } | null;
+}
+export interface MonitorCajas {
+  fecha: string; generado: string;
+  resumen: {
+    cajas_abiertas: number; cajas: number; efectivo_en_cajas: number; por_metodo_hoy: MonitorMetodo[];
+    ventas_hoy: number; devoluciones_hoy: number; ingresos_hoy: number; egresos_hoy: number; num_ventas_hoy: number;
+  };
+  cajas: MonitorCaja[];
+  cierres_recientes: TurnoLista[];
+}
+export const getMonitorCajas = () => api.get<MonitorCajas>('/caja/monitor');

@@ -43,7 +43,7 @@ export default function Inicio() {
   }, []));
 
   useFocusEffect(useCallback(() => {
-    if (!cajaId) return;
+    if (!cajaId) { setTurno(null); return; }
     getTurnoActual(cajaId)
       .then((r) => setTurno({
         caja: r.caja.nombre,
@@ -66,7 +66,8 @@ export default function Inicio() {
     return () => clearInterval(t);
   }, [cargarAvisos]);
 
-  const sinTurno = turno !== null && turno.de === null;
+  // El administrador entra al menú sin caja elegida: es como no tener turno, el aviso lleva a Caja
+  const sinTurno = !cajaId || (turno !== null && turno.de === null);
   const turnoAjeno = !!turno?.ajeno;
 
   const visibles = ordenarModulos(orden).filter((m) => m.permisos.some(puede));
@@ -108,7 +109,9 @@ export default function Inicio() {
           <View style={e.aviso}>
             <View style={{ flex: 1 }}>
               <Text style={e.avisoTitulo}>Abre tu turno para empezar</Text>
-              <Text style={e.avisoTexto}>Todo lo que se venda, cobre o registre queda a nombre de quien abre el turno.</Text>
+              <Text style={e.avisoTexto}>
+                {cajaId ? '' : 'Elige la caja de esta tablet. '}Todo lo que se venda, cobre o registre queda a nombre de quien abre el turno.
+              </Text>
             </View>
             {puede('caja.abrir') && <Boton titulo="Abrir turno" variante="exito" onPress={() => router.push('/caja')} />}
           </View>

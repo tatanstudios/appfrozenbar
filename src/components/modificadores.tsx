@@ -19,8 +19,9 @@ const conOpcion = (g: GrupoModificador, actual: number[], o: Opcion, veces: numb
 
 // inicial: al editar una línea ya agregada, abre con lo que tenía elegido
 type Inicial = { modificadores: number[]; cantidad: number; notas?: string };
+// onIngredientes: al editar un plato con receta, botón para cambiar sus ingredientes
 // onAgregar se llama una vez por línea: varias si el producto tiene un bloque «por pieza» (2 Uva, 2 Pepsi); al editar, una
-type Props = { grupos: GrupoModificador[]; onCerrar: () => void; onAgregar: (item: ItemNuevo) => void; inicial?: Inicial | null };
+type Props = { grupos: GrupoModificador[]; onCerrar: () => void; onAgregar: (item: ItemNuevo) => void; inicial?: Inicial | null; onIngredientes?: () => void };
 
 // Se monta de cero por producto: cada vez empieza sin extras, cantidad 1 y sin nota
 // Sirve para la mesa y la venta rápida: solo usa id, nombre, precio y grupos
@@ -30,7 +31,7 @@ export function ModificadoresModal({ producto, ...props }: Props & { producto: P
   return producto ? <Contenido key={producto.id} producto={producto} {...props} /> : null;
 }
 
-function Contenido({ producto, grupos: todos, onCerrar, onAgregar, inicial }: Props & { producto: ProductoConExtras }) {
+function Contenido({ producto, grupos: todos, onCerrar, onAgregar, inicial, onIngredientes }: Props & { producto: ProductoConExtras }) {
   // Al editar una línea ya separada por pieza, ese bloque deja elegir una sola opción
   const grupos = useMemo(() => (inicial ? unaPiezaAlEditar(todos) : todos), [inicial, todos]);
   // Las obligatorias empiezan marcadas (también al editar una línea que no las tenía)
@@ -185,6 +186,7 @@ function Contenido({ producto, grupos: todos, onCerrar, onAgregar, inicial }: Pr
             onChangeText={(t) => setNotasPieza((n) => ({ ...n, [o.id]: t }))} placeholder="Con vaso, doble hielo..." />
         ) : null;
       })}
+      {onIngredientes && <Boton titulo="Cambiar ingredientes" variante="contorno" onPress={onIngredientes} />}
     </Ventana>
   );
 }

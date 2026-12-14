@@ -56,11 +56,12 @@ export default function Mesas() {
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <View style={e.cabecera}>
+        {/* Volver al menú: a la izquierda, como en el resto de pantallas */}
+        <Boton titulo="‹ Menú" variante="contorno" chico onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))} />
         <View style={{ flex: 1 }}>
           <Text style={e.titulo}>Mesas</Text>
           <Text style={e.suave}>{usuario?.nombre} · {ocupadas.length} ocupada(s)</Text>
         </View>
-        <Boton titulo="‹ Menú" variante="contorno" chico onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))} />
       </View>
 
       {zonas.length > 0 && (
@@ -90,7 +91,8 @@ export default function Mesas() {
               style={({ pressed }) => [e.mesa, { width: anchoMesa, borderColor: o ? C.ocupada : C.libre, opacity: pressed ? 0.85 : 1 }]}>
               <View style={[e.franja, { backgroundColor: o ? C.ocupada : C.libre }]}>
                 <Text style={e.mesaNombre}>{t.nombre}</Text>
-                <Text style={e.mesaEstado}>{o ? transcurrido(o.abierta_at, ahora) : 'Libre'}</Text>
+                {/* El tiempo corre desde que se envió la primera comanda */}
+                <Text style={e.mesaEstado}>{!o ? 'Libre' : o.enviada_at ? transcurrido(o.enviada_at, ahora) : 'Sin enviar'}</Text>
               </View>
               <View style={e.mesaCuerpo}>
                 {o ? (
@@ -101,7 +103,7 @@ export default function Mesas() {
                     {o.por_enviar > 0 && <Text style={e.porEnviar}>{o.por_enviar} por enviar</Text>}
                   </>
                 ) : (
-                  <Text style={e.suave}>{t.zona ?? ''} · {t.capacidad} personas</Text>
+                  <Text style={e.suave}>{t.zona ?? ''}</Text>
                 )}
               </View>
             </Pressable>

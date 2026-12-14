@@ -16,7 +16,7 @@ import { SesionProvider, useSesion } from '@/lib/sesion';
 SplashScreen.preventAutoHideAsync();
 
 // Pantallas que se pueden ver sin sesión
-const SIN_SESION = ['login', 'servidor', 'index'];
+const SIN_SESION = ['login', 'servidor', 'index', 'recuperar'];
 
 function Navegacion() {
   const { listo, usuario } = useSesion();
