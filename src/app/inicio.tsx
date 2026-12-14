@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BotonBloquear, VentanaMiPin } from '@/components/bloqueo';
 import { Boton, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
-import { ordenarModulos } from '@/lib/menu';
+import { guardarOcultasAdmin, leerOcultasAdmin, ocultoAlAdmin, ordenarModulos } from '@/lib/menu';
 import { getNegocio, getResumenNotificaciones } from '@/lib/operaciones';
 import { getTurnoActual } from '@/lib/servicios';
 import { confirmar } from '@/lib/aviso';
@@ -29,10 +29,15 @@ export default function Inicio() {
   const [saliendo, setSaliendo] = useState(false);
   const [miPin, setMiPin] = useState(false);
   const [orden, setOrden] = useState(ordenGuardado);
+  const [ocultas, setOcultas] = useState(leerOcultasAdmin);
+  const esAdmin = !!usuario?.roles.includes('admin');
 
   // Orden del menú elegido por el administrador (Ajustes › Orden del menú); sin conexión, el último leído
   useFocusEffect(useCallback(() => {
-    getNegocio().then((n) => { ordenGuardado = n.orden_menu ?? null; setOrden(ordenGuardado); }).catch(() => {});
+    getNegocio().then((n) => {
+      ordenGuardado = n.orden_menu ?? null; setOrden(ordenGuardado);
+      guardarOcultasAdmin(n.ocultar_admin); setOcultas(leerOcultasAdmin());
+    }).catch(() => {});
   }, []));
 
   // Mientras el menú está en pantalla la tablet no se apaga ni se bloquea por inactividad.
@@ -70,7 +75,8 @@ export default function Inicio() {
   const sinTurno = !cajaId || (turno !== null && turno.de === null);
   const turnoAjeno = !!turno?.ajeno;
 
-  const visibles = ordenarModulos(orden).filter((m) => m.permisos.some(puede));
+  // Lo que el administrador se ocultó (web: Configuración › Ocultar en la tablet) no sale
+  const visibles = ordenarModulos(orden).filter((m) => m.permisos.some(puede) && !ocultoAlAdmin(esAdmin, `inicio.${m.clave}`, ocultas));
   const columnas = width >= 1000 ? 3 : 2;
   const ancho = (Math.min(width, 1100) - 40 - 14 * (columnas - 1)) / columnas;
 

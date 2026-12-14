@@ -25,6 +25,16 @@ export const MODULOS: Modulo[] = [
 ];
 
 /**
+ * Lo que el administrador eligió no ver en la tablet (web: Configuración › Ocultar en la tablet).
+ * Claves «inicio.<módulo>» y «ajustes.<sección>». Se guarda la última lista leída para usarla sin conexión.
+ * Solo se aplica al rol admin: los demás roles se manejan con sus permisos.
+ */
+let ocultasAdmin: string[] = [];
+export const leerOcultasAdmin = () => ocultasAdmin;
+export const guardarOcultasAdmin = (lista?: string[] | null) => { ocultasAdmin = lista ?? []; };
+export const ocultoAlAdmin = (esAdmin: boolean, clave: string, lista: string[] = ocultasAdmin) => esAdmin && lista.includes(clave);
+
+/**
  * Los módulos en el orden guardado por el administrador. Los que no están en la lista
  * (uno nuevo que trae una actualización) van al final, en su orden de fábrica.
  */

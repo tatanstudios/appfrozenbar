@@ -171,7 +171,7 @@ export const getCompras = (filtros: { desde?: string; hasta?: string; page?: num
 export const registrarCompra = (datos: {
   uuid: string; proveedor_id: number; fecha: string; tipo_documento: string; numero_documento?: string;
   condicion: 'contado' | 'credito'; fecha_vencimiento?: string; observaciones?: string;
-  items: { producto_id: number; unidad_medida_id: number | null; cantidad: number; costo_unitario: number }[];
+  items: { producto_id: number; unidad_medida_id: number | null; cantidad: number; costo_total: number }[];
   pago?: { origen: 'caja' | 'externo'; caja_id?: number; metodo_pago_id?: number };
 }) => api.post<{ message: string; compra: CompraLista }>('/compras', datos, 20000);
 // Ticket de la compra en la impresora de tickets de la caja
@@ -579,6 +579,7 @@ export interface Negocio {
   moneda: string; simbolo_moneda: string; permitir_stock_negativo: boolean; descuento_max_sin_autorizacion: number | string;
   cierre_ciego: boolean; aviso_cambio?: boolean; ticket_por_comprar?: boolean; mensaje_ticket: string | null;
   orden_menu?: string[] | null; // orden de los botones del menú de inicio (null = de fábrica)
+  ocultar_admin?: string[] | null; // lo que el administrador no quiere ver en la tablet
 }
 export const getNegocio = async () => (await api.get<{ data: Negocio }>('/configuracion/negocio')).data;
 export const guardarNegocio = (datos: Negocio) => api.post<{ message: string }>('/configuracion/negocio', datos);

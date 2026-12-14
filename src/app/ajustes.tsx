@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,8 @@ import { TicketCierre } from '@/components/ajustes/ticketCierre';
 import { ManualesPorRol, RolesPermisos, Usuarios } from '@/components/ajustes/usuarios';
 import { Encabezado } from '@/components/encabezado';
 import { C } from '@/constants/colores';
+import { guardarOcultasAdmin, leerOcultasAdmin, ocultoAlAdmin } from '@/lib/menu';
+import { getNegocio } from '@/lib/operaciones';
 import { useSesion } from '@/lib/sesion';
 
 type Seccion = 'mesas' | 'negocio' | 'menu' | 'cierre' | 'impresoras' | 'errores' | 'usuarios' | 'roles' | 'manuales';
@@ -31,9 +33,17 @@ const SECCIONES: { id: Seccion; texto: string; permiso: string; salvo?: string }
 ];
 
 export default function Ajustes() {
-  const { puede } = useSesion();
-  const visibles = SECCIONES.filter((s) => puede(s.permiso) && !(s.salvo && puede(s.salvo)));
-  const [seccion, setSeccion] = useState<Seccion>(visibles[0]?.id ?? 'mesas');
+  const { puede, usuario } = useSesion();
+  const esAdmin = !!usuario?.roles.includes('admin');
+  // Lo que el administrador se ocultó (web: Configuración › Ocultar en la tablet); sin conexión, lo último leído
+  const [ocultas, setOcultas] = useState(leerOcultasAdmin);
+  useEffect(() => {
+    getNegocio().then((n) => { guardarOcultasAdmin(n.ocultar_admin); setOcultas(leerOcultasAdmin()); }).catch(() => {});
+  }, []);
+  const visibles = SECCIONES.filter((s) => puede(s.permiso) && !(s.salvo && puede(s.salvo)) && !ocultoAlAdmin(esAdmin, `ajustes.${s.id}`, ocultas));
+  const [elegida, setSeccion] = useState<Seccion>(visibles[0]?.id ?? 'mesas');
+  // Si la elegida quedó oculta, se muestra la primera que sí se ve
+  const seccion = visibles.some((s) => s.id === elegida) ? elegida : visibles[0]?.id;
 
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
