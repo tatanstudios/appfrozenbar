@@ -194,7 +194,8 @@ export default function Turno() {
             <View style={e.acciones}>
               {!ajeno && puede('caja.movimientos') && <Boton estilo={e.accion} titulo="+ Ingreso" variante="exito" onPress={() => setMovimiento('ingreso')} />}
               {!ajeno && puede('caja.movimientos') && <Boton estilo={e.accion} titulo="− Egreso" variante="peligro" onPress={() => setMovimiento('egreso')} />}
-              {!ajeno && puede('gastos.registrar') && <Boton estilo={e.accion} titulo="Gasto" variante="contorno" onPress={() => router.push('/gastos?nuevo=1')} />}
+              {/* El administrador registra sus gastos desde el módulo Gastos, no desde la caja */}
+              {!ajeno && !usuario?.roles.includes('admin') && puede('gastos.registrar') && <Boton estilo={e.accion} titulo="Gasto" variante="contorno" onPress={() => router.push('/gastos?nuevo=1')} />}
               {(puede('caja.movimientos') || puede('pos.vender')) && <Boton estilo={e.accion} titulo="Abrir cajón" variante="contorno" onPress={() => setAbriendoCajon(true)} />}
               {(puede('caja.arqueo') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Corte X" variante="contorno" onPress={() => imprimirCorte(turno.id)} />}
               {puede('caja.cerrar') && <Boton estilo={e.accion} titulo="Cerrar turno" onPress={pedirCierre} />}

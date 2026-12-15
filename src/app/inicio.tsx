@@ -8,7 +8,7 @@ import { BotonBloquear, VentanaMiPin } from '@/components/bloqueo';
 import { Boton, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { guardarOcultasAdmin, leerOcultasAdmin, ocultoAlAdmin, ordenarModulos } from '@/lib/menu';
-import { getNegocio, getResumenNotificaciones } from '@/lib/operaciones';
+import { getNegocio } from '@/lib/operaciones';
 import { getTurnoActual } from '@/lib/servicios';
 import { confirmar } from '@/lib/aviso';
 import { useConexion } from '@/lib/conexion';
@@ -59,17 +59,12 @@ export default function Inicio() {
       .catch(() => setTurno(null));
   }, [cajaId, usuario?.id]));
 
-  // Notificaciones sin ver y permisos (el admin pudo cambiarlos): al volver a esta pantalla y cada minuto
-  const [avisos, setAvisos] = useState(0);
-  const cargarAvisos = useCallback(() => {
-    getResumenNotificaciones().then((r) => setAvisos(r.no_leidas)).catch(() => null);
-    refrescarUsuario();
-  }, [refrescarUsuario]);
-  useFocusEffect(cargarAvisos);
+  // Permisos (el admin pudo cambiarlos): al volver a esta pantalla y cada minuto
+  useFocusEffect(useCallback(() => { refrescarUsuario(); }, [refrescarUsuario]));
   useEffect(() => {
-    const t = setInterval(cargarAvisos, 60 * 1000);
+    const t = setInterval(refrescarUsuario, 60 * 1000);
     return () => clearInterval(t);
-  }, [cargarAvisos]);
+  }, [refrescarUsuario]);
 
   // El administrador entra al menú sin caja elegida: es como no tener turno, el aviso lleva a Caja
   const sinTurno = !cajaId || (turno !== null && turno.de === null);
@@ -96,14 +91,6 @@ export default function Inicio() {
             <Text style={e.hola}>Hola, {usuario?.nombre}</Text>
             {turno ? <Text style={e.suave}>{turno.caja} · {turno.de ? `turno de ${turno.de}` : 'sin turno abierto'}</Text> : null}
           </View>
-          <Pressable onPress={() => router.push('/notificaciones')} accessibilityRole="button"
-            accessibilityLabel={`Notificaciones sin ver: ${avisos}`}
-            style={({ pressed }) => [e.campana, pressed && { opacity: 0.8 }]}>
-            <Text style={e.campanaTexto}>Avisos</Text>
-            {avisos > 0 && (
-              <View style={e.globo}><Text style={e.globoTexto}>{avisos > 99 ? '99+' : avisos}</Text></View>
-            )}
-          </Pressable>
           {puede('manuales.ver') && <Boton titulo="Manuales" variante="contorno" chico onPress={() => router.push('/manuales' as Href)} />}
           <Boton titulo="Caja" variante="contorno" chico onPress={() => router.push('/caja')} />
           <Boton titulo={usuario?.tiene_pin ? 'Mi PIN' : 'Crear PIN'} variante="contorno" chico onPress={() => setMiPin(true)} />
@@ -189,9 +176,5 @@ const e = StyleSheet.create({
   avisoAjeno: { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' },
   avisoTitulo: { fontSize: 17, fontWeight: '800', color: C.marca },
   avisoTexto: { fontSize: 14, color: '#78350F' },
-  campana: { height: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: radio, backgroundColor: '#fff', borderWidth: 1, borderColor: '#D1D5DB' },
-  campanaTexto: { fontSize: 15, fontWeight: '700', color: C.texto },
-  globo: { position: 'absolute', top: -8, right: -8, minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, backgroundColor: C.peligro, alignItems: 'center', justifyContent: 'center' },
-  globoTexto: { color: '#fff', fontSize: 12, fontWeight: '800' },
   pie: { fontSize: 13, color: C.tenue, textAlign: 'center' },
 });
