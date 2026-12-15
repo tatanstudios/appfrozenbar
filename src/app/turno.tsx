@@ -27,7 +27,7 @@ function Tarjeta({ titulo, valor, color = C.texto, ancho }: { titulo: string; va
 
 // Turno de la caja de esta tablet: movimientos, corte, cierre y cambio de turno
 export default function Turno() {
-  const { cajaId, puede, usuario, bloquear } = useSesion();
+  const { cajaId, cajaAsignada, puede, usuario, bloquear } = useSesion();
   const { cola, enLinea, sincronizar } = useConexion();
   const { width } = useWindowDimensions();
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -47,11 +47,17 @@ export default function Turno() {
   const cargar = useCallback(async () => {
     if (!cajaId) return;
     try {
-      setDatos(await op.getTurnoCaja(cajaId));
+      const d = await op.getTurnoCaja(cajaId);
+      // Sin turno abierto: directo a abrirlo (fondo inicial y listo), sin pantalla intermedia
+      if (!d.turno && puede('caja.abrir')) {
+        router.replace('/caja');
+        return;
+      }
+      setDatos(d);
     } catch (err) {
       avisar('No se pudo cargar el turno', mensajeError(err));
     }
-  }, [cajaId]);
+  }, [cajaId, puede]);
 
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
@@ -161,7 +167,7 @@ export default function Turno() {
         derecha={
           <>
             {puede('caja.historial') && <Boton titulo="Historial de cierres" variante="contorno" chico onPress={() => router.push('/cierres' as Href)} />}
-            <Boton titulo="Cambiar caja" variante="contorno" chico onPress={() => router.push('/caja')} />
+            {!cajaAsignada && <Boton titulo="Cambiar caja" variante="contorno" chico onPress={() => router.push('/caja')} />}
           </>
         } />
 

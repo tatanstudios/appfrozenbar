@@ -20,17 +20,14 @@ export default function CajaPantalla() {
   const [cajas, setCajas] = useState<Caja[] | null>(null);
   const [turno, setTurno] = useState<Turno | null>(null);
   const [fondo, setFondo] = useState('');
-  const [obs, setObs] = useState('');
   const [abriendo, setAbriendo] = useState(false);
 
   // El efectivo no se retira al cerrar: lo que quedó es el fondo del nuevo turno
   const mostrarTurno = (t: Turno | null) => {
     setTurno(t);
     setFondo(t && !t.turno && t.fondo_sugerido != null ? String(t.fondo_sugerido) : '');
-    setObs('');
   };
   const quedo = turno && !turno.turno ? turno.fondo_sugerido ?? null : null;
-  const fondoDistinto = quedo !== null && Math.abs(Number(fondo || 0) - quedo) >= 0.005;
 
   const cargar = useCallback(async () => {
     try {
@@ -54,7 +51,7 @@ export default function CajaPantalla() {
     if (!cajaId) return;
     setAbriendo(true);
     try {
-      await abrirTurno(cajaId, Number(fondo || 0), obs.trim() || undefined);
+      await abrirTurno(cajaId, Number(fondo || 0));
       // Turno abierto: directo al menú, sin la pantalla de «Continuar»
       // (si el menú ya está atrás se regresa a él, que recarga el turno al enfocarse; si no, lo abre)
       router.dismissTo('/inicio');
@@ -116,15 +113,8 @@ export default function CajaPantalla() {
                   )}
                   <Campo etiqueta="Fondo inicial ($)" value={fondo} onChangeText={(v) => setFondo(v.replace(',', '.').replace(/[^0-9.]/g, ''))}
                     keyboardType="decimal-pad" placeholder="0.00" />
-                  {fondoDistinto && (
-                    <>
-                      <Text style={e.aviso}>Es distinto a lo que quedó ({dinero(quedo!)}). Explica por qué.</Text>
-                      <Campo etiqueta="Observaciones" value={obs} onChangeText={setObs} placeholder="El dueño retiró $… / se contó otra vez…" maxLength={500} />
-                    </>
-                  )}
                   <Text style={e.suave}>El turno queda a nombre de {usuario?.nombre}. Si atiende otra persona, cierra sesión y que entre con su usuario.</Text>
-                  <Boton titulo={`Abrir turno de ${usuario?.nombre ?? ''}`} variante="exito" onPress={abrir} cargando={abriendo}
-                    deshabilitado={fondoDistinto && obs.trim().length < 3} />
+                  <Boton titulo={`Abrir turno de ${usuario?.nombre ?? ''}`} variante="exito" onPress={abrir} cargando={abriendo} />
                 </>
               ) : (
                 <Text style={e.suave}>Pide a un cajero o encargado que abra el turno para poder cobrar. Puedes tomar órdenes igual.</Text>
@@ -133,7 +123,7 @@ export default function CajaPantalla() {
           )
         )}
 
-        <Boton titulo="Continuar" onPress={() => router.replace('/inicio')} deshabilitado={!cajaId} />
+        <Boton titulo="Cancelar" variante="neutro" onPress={() => router.replace('/inicio')} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -147,7 +137,6 @@ const e = StyleSheet.create({
   suave: { color: C.suave, fontSize: 14 },
   ok: { color: C.exito, fontSize: 16, fontWeight: '600' },
   quedo: { padding: 10, borderRadius: radio, backgroundColor: '#DCFCE7', color: '#166534', fontSize: 14, overflow: 'hidden' },
-  aviso: { padding: 10, borderRadius: radio, backgroundColor: '#FEF3C7', color: '#92400E', fontSize: 14, overflow: 'hidden' },
   cajas: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   caja: { flexGrow: 1, minWidth: 200, padding: 16, borderRadius: radio, borderWidth: 2, borderColor: C.borde, backgroundColor: '#fff', gap: 4 },
   cajaNombre: { fontSize: 18, fontWeight: '700', color: C.texto },
