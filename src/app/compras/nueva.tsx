@@ -71,7 +71,8 @@ export default function NuevaCompra() {
   const cambiar = (clave: string, cambios: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)));
 
   const num = (v: string) => Number(v.replace(',', '.')) || 0;
-  const subtotalDe = (l: Linea) => Math.round(num(l.cantidad) * num(l.precio) * 100) / 100;
+  // El precio es lo que se pagó por la línea: no se multiplica por la cantidad
+  const subtotalDe = (l: Linea) => Math.round(num(l.precio) * 100) / 100;
   const total = Math.round(lineas.reduce((t, l) => t + subtotalDe(l), 0) * 100) / 100;
   const proveedor = proveedores?.find((p) => p.id === proveedorId);
   const diasNum = Math.floor(Number(dias));
@@ -104,7 +105,7 @@ export default function NuevaCompra() {
         uuid: uuid.current, proveedor_id: proveedorId, fecha: fechaCompra, tipo_documento: documento,
         numero_documento: numero.trim() || undefined, condicion,
         fecha_vencimiento: condicion === 'credito' ? masDias(fechaCompra, diasNum) : undefined,
-        items: lineas.map((l) => ({ descripcion: l.descripcion.trim(), cantidad: num(l.cantidad), costo_unitario: num(l.precio) })),
+        items: lineas.map((l) => ({ descripcion: l.descripcion.trim(), cantidad: num(l.cantidad), costo_total: num(l.precio) })),
         pago: condicion === 'contado' ? { origen, caja_id: origen === 'caja' ? cajaId ?? undefined : undefined } : undefined,
       });
       setRegistrada({
@@ -158,7 +159,7 @@ export default function NuevaCompra() {
               </View>
               <View style={e.fila}>
                 <View style={{ flex: 1 }}><Campo etiqueta="Cantidad" value={l.cantidad} onChangeText={(v) => cambiar(l.clave, { cantidad: v })} keyboardType="decimal-pad" placeholder="1" style={!(num(l.cantidad) > 0) ? { borderColor: C.peligro } : undefined} /></View>
-                <View style={{ flex: 1 }}><Campo etiqueta="Precio ($)" value={l.precio} onChangeText={(v) => cambiar(l.clave, { precio: v })} keyboardType="decimal-pad" placeholder="Precio de cada uno" /></View>
+                <View style={{ flex: 1 }}><Campo etiqueta="Precio ($)" value={l.precio} onChangeText={(v) => cambiar(l.clave, { precio: v })} keyboardType="decimal-pad" placeholder="Lo que pagaste" /></View>
                 <Text style={e.subtotal}>{dinero(subtotalDe(l))}</Text>
               </View>
             </View>
