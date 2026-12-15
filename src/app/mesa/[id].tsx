@@ -34,6 +34,8 @@ export default function TerminalMesa() {
   // Tablet (también en vertical): menú a la izquierda y cuentas a la derecha; en teléfono, pestañas
   const ancho = width >= 600;
   const tresColumnas = width >= 1000;
+  // El panel de la cuenta ocupa 2/5 en tablet: en una chica no caben Enviar, Cobrar y Más en una fila
+  const accionesAngostas = (ancho ? (width * 2) / 5 : width) < 400;
 
   const [terminal, setTerminal] = useState<{ nombre: string; capacidad: number } | null>(null);
   const [orden, setOrden] = useState<Orden | null>(null);
@@ -640,10 +642,11 @@ export default function TerminalMesa() {
       ) : null}
       {seleccion.length > 0 && <Text style={e.seleccion}>{seleccion.length} seleccionado(s) · usa «Más» para moverlos a otra cuenta (deja presionado uno sin enviar para marcarlo)</Text>}
 
-      <View style={e.acciones}>
-        <Boton estilo={{ flex: 1 }} titulo={`Enviar (${orden.totales.por_enviar})`} onPress={() => enviar()} deshabilitado={orden.totales.por_enviar === 0 || ocupado} />
-        <Boton estilo={{ flex: 1 }} titulo="Cobrar" variante="exito" onPress={() => abrirCobro()} deshabilitado={!ticket || ticket.por_cobrar <= 0 || ocupado} />
-        <Boton titulo="Más" variante="contorno" onPress={() => setMas(true)} />
+      {/* Pantalla chica: Enviar y Cobrar en una fila (texto que se achica) y «Más» debajo */}
+      <View style={[e.acciones, accionesAngostas && { flexWrap: 'wrap' }]}>
+        <Boton estilo={[{ flex: 1 }, accionesAngostas && e.botonAngosto]} ajustar titulo={`Enviar (${orden.totales.por_enviar})`} onPress={() => enviar()} deshabilitado={orden.totales.por_enviar === 0 || ocupado} />
+        <Boton estilo={[{ flex: 1 }, accionesAngostas && e.botonAngosto]} ajustar titulo="Cobrar" variante="exito" onPress={() => abrirCobro()} deshabilitado={!ticket || ticket.por_cobrar <= 0 || ocupado} />
+        <Boton estilo={accionesAngostas && { flexBasis: '100%' }} chico={accionesAngostas} titulo={accionesAngostas ? 'Más opciones' : 'Más'} variante="contorno" onPress={() => setMas(true)} />
       </View>
     </View>
   );
@@ -890,6 +893,7 @@ const e = StyleSheet.create({
   seleccion: { fontSize: 13, color: C.primario },
   lineaElegida: { borderColor: C.primario, backgroundColor: '#EFF6FF' },
   acciones: { flexDirection: 'row', gap: 8 },
+  botonAngosto: { paddingHorizontal: 8, minWidth: 0 },
   comanda: { borderWidth: 1, borderColor: C.borde, borderLeftWidth: 5, borderRadius: radio, padding: 12, gap: 6 },
   comandaItem: { fontSize: 15, color: C.texto },
 });

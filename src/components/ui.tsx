@@ -18,9 +18,11 @@ const VARIANTES: Record<Variante, { fondo: string; texto: string; borde?: string
   contorno: { fondo: '#fff', texto: C.texto, borde: '#D1D5DB' },
 };
 
-export function Boton({ titulo, onPress, variante = 'primario', deshabilitado, cargando, estilo, chico }: {
+export function Boton({ titulo, onPress, variante = 'primario', deshabilitado, cargando, estilo, chico, ajustar }: {
   titulo: string; onPress: () => void; variante?: Variante; deshabilitado?: boolean; cargando?: boolean;
   estilo?: StyleProp<ViewStyle>; chico?: boolean;
+  /** Una sola línea: el texto se achica si no cabe (botones lado a lado en pantallas chicas). */
+  ajustar?: boolean;
 }) {
   const v = VARIANTES[variante];
   const inactivo = deshabilitado || cargando;
@@ -37,7 +39,8 @@ export function Boton({ titulo, onPress, variante = 'primario', deshabilitado, c
       ]}>
       {cargando
         ? <ActivityIndicator color={v.texto} />
-        : <Text style={[s.botonTexto, chico && s.botonTextoChico, { color: v.texto }]}>{titulo}</Text>}
+        : <Text style={[s.botonTexto, chico && s.botonTextoChico, { color: v.texto }]}
+            {...(ajustar ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {})}>{titulo}</Text>}
     </Pressable>
   );
 }
@@ -104,14 +107,16 @@ export function ScrollConTeclado({ children, contentContainerStyle, onScroll, ..
 }
 
 /** Ventana centrada sobre la pantalla. */
-export function Ventana({ visible, titulo, subtitulo, onCerrar, children, ancho = 520, pie }: {
+export function Ventana({ visible, titulo, subtitulo, onCerrar, children, ancho = 520, pie, cerrarAfuera = true }: {
   visible: boolean; titulo: string; subtitulo?: string; onCerrar: () => void; children: ReactNode; ancho?: number; pie?: ReactNode;
+  /** false: ni tocar afuera ni el botón atrás de Android la cierran (solo la ✕), para no perder lo que se eligió. */
+  cerrarAfuera?: boolean;
 }) {
   const teclado = useTecladoAndroid();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={cerrarAfuera ? onCerrar : () => {}} supportedOrientations={['portrait', 'landscape']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[s.velo, teclado > 0 && { paddingBottom: teclado + 8 }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCerrar} accessibilityLabel="Cerrar" />
+        {cerrarAfuera && <Pressable style={StyleSheet.absoluteFill} onPress={onCerrar} accessibilityLabel="Cerrar" />}
         <View style={[s.ventana, { maxWidth: ancho }]}>
           <View style={s.ventanaCabecera}>
             <View style={{ flex: 1 }}>

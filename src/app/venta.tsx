@@ -585,10 +585,10 @@ export default function VentaRapida() {
         // En Frozenbar se cobra de una vez; «Enviar comanda» deja el pedido para cobrarlo después
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!encargo && (
-            <Boton estilo={{ flex: 1 }} titulo="Enviar comanda" variante="contorno" deshabilitado={lineas.length === 0}
+            <Boton estilo={{ flex: 1, paddingHorizontal: 10 }} ajustar titulo="Enviar comanda" variante="contorno" deshabilitado={lineas.length === 0}
               onPress={() => (enLinea ? setPidiendoNombre(true) : avisar('Sin conexión con el servidor', 'Las comandas por cobrar necesitan conexión. Puedes cobrar la venta ahora: se guarda en la tablet.'))} />
           )}
-          <Boton estilo={{ flex: 1 }} titulo={`Cobrar ${dinero(aCobrar)}`} variante="exito" deshabilitado={lineas.length === 0} onPress={() => setAbierto(true)} />
+          <Boton estilo={{ flex: 1, paddingHorizontal: 10 }} ajustar titulo={`Cobrar ${dinero(aCobrar)}`} variante="exito" deshabilitado={lineas.length === 0} onPress={() => setAbierto(true)} />
         </View>
       )}
     </View>

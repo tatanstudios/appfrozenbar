@@ -98,7 +98,7 @@ function Contenido({ producto, grupos: todos, onCerrar, onAgregar, inicial, onIn
     });
 
   return (
-    <Ventana visible titulo={producto.nombre} subtitulo={dinero(producto.precio + extra)} onCerrar={onCerrar} ancho={620}
+    <Ventana visible titulo={producto.nombre} subtitulo={dinero(producto.precio + extra)} onCerrar={onCerrar} ancho={620} cerrarAfuera={false}
       pie={
         <Boton estilo={{ flex: 1 }} titulo={falta ? (minimoDe(falta) > 1 ? `«${falta.nombre}»: ${reglaTexto(falta)}` : `Elige «${falta.nombre}»`) : `${inicial ? 'Guardar' : 'Agregar'} ${piezas} · ${dinero(importe)}`}
           deshabilitado={!!falta} variante="exito"

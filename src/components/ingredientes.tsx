@@ -28,7 +28,7 @@ function Contenido({ titulo, receta, actuales, guardando, onCerrar, onGuardar }:
   const poner = (i: IngredienteReceta, v: number) => setValores((s) => ({ ...s, [i.producto_id]: Math.max(0, Math.round(v * 10000) / 10000) }));
 
   return (
-    <Ventana visible titulo={`Ingredientes de ${titulo}`} subtitulo="Lo que pide distinto el cliente. El precio no cambia." onCerrar={onCerrar} ancho={560}
+    <Ventana visible titulo={`Ingredientes de ${titulo}`} subtitulo="Lo que pide distinto el cliente. El precio no cambia." onCerrar={onCerrar} ancho={560} cerrarAfuera={false}
       pie={
         <Boton estilo={{ flex: 1 }} cargando={guardando} titulo={cambiados.length ? `Guardar ${cambiados.length} cambio(s)` : 'Dejar normal'}
           onPress={() => onGuardar(cambiados.map((i) => ({ producto_id: i.producto_id, cantidad: valores[i.producto_id] })))} />
