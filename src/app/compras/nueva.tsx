@@ -93,7 +93,7 @@ export default function NuevaCompra() {
   }, [busqueda, proveedores]);
 
   const guardar = async () => {
-    if (!proveedorId) return avisar('Elige el proveedor');
+    if (!proveedorId && condicion === 'credito') return avisar('Elige el proveedor', 'Una compra al crédito necesita saber a quién se le debe.');
     if (lineas.length === 0) return avisar('Agrega al menos un producto');
     if (lineas.some((l) => !l.descripcion.trim())) return avisar('Falta el producto', 'Escribe qué se compró en cada línea.');
     if (lineas.some((l) => !(num(l.cantidad) > 0))) return avisar('Falta la cantidad', 'Escribe cuánto se compró de cada producto.');
@@ -102,7 +102,7 @@ export default function NuevaCompra() {
     setGuardando(true);
     try {
       const res = await op.registrarCompra({
-        uuid: uuid.current, proveedor_id: proveedorId, fecha: fechaCompra, tipo_documento: documento,
+        uuid: uuid.current, proveedor_id: proveedorId ?? undefined, fecha: fechaCompra, tipo_documento: documento,
         numero_documento: numero.trim() || undefined, condicion,
         fecha_vencimiento: condicion === 'credito' ? masDias(fechaCompra, diasNum) : undefined,
         items: lineas.map((l) => ({ descripcion: l.descripcion.trim(), cantidad: num(l.cantidad), costo_total: num(l.precio) })),
@@ -130,9 +130,9 @@ export default function NuevaCompra() {
       <Encabezado titulo="Nueva compra" subtitulo="Escribe lo que compraste, la cantidad y el precio" />
       <ScrollConTeclado contentContainerStyle={e.contenido}>
         <View style={e.bloque}>
-          <Text style={e.etiqueta}>Proveedor</Text>
+          <Text style={e.etiqueta}>Proveedor (opcional)</Text>
           <Pressable onPress={() => { setBusqueda(''); setBuscando('proveedor'); }} style={e.selector}>
-            <Text style={[e.selectorTexto, !proveedor && { color: C.tenue }]}>{proveedor?.nombre ?? 'Elegir proveedor'}</Text>
+            <Text style={[e.selectorTexto, !proveedor && { color: C.tenue }]}>{proveedor?.nombre ?? 'Sin proveedor'}</Text>
           </Pressable>
           <Text style={e.etiqueta}>Fecha de la compra</Text>
           <SelectorFecha valor={fechaCompra} onCambio={setFechaCompra} />
@@ -200,6 +200,9 @@ export default function NuevaCompra() {
 
       <Ventana visible={!!buscando} titulo="Elegir proveedor" onCerrar={() => setBuscando(null)} ancho={560}>
         <TextInput style={e.buscar} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar" placeholderTextColor={C.tenue} autoFocus />
+        {proveedorId && condicion === 'contado' && (
+          <Boton titulo="Sin proveedor" variante="neutro" onPress={() => { setProveedorId(null); setBuscando(null); }} />
+        )}
         {puede('proveedores.gestionar') && (
           <Boton titulo="+ Nuevo proveedor" variante="contorno" onPress={() => { setBuscando(null); setNuevoProveedor(true); }} />
         )}
