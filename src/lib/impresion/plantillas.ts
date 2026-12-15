@@ -2,7 +2,6 @@
 // ImpresionService.php (ticket() y comanda()), con el número provisional de la venta.
 import type { VentaEnCola } from '../conexion';
 import { Documento, izquierda, partir, rellenar } from './documento';
-import { dolaresEnLetras } from './numeroALetras';
 
 export interface ImpresoraOffline {
   id: number; alias: string; conexion: 'red' | 'windows' | 'dispositivo' | string; ip: string | null; puerto: number;
@@ -40,9 +39,9 @@ export function ticket(venta: VentaEnCola, c: ConfiguracionImpresion, impresora:
   if (n.razon_social && n.nombre) doc.parrafo(n.nombre);
   if (n.nit) doc.negrita().linea(`NIT: ${n.nit}`).normal();
   if (n.nrc) doc.negrita().linea(`NRC: ${n.nrc}`).normal();
-  doc.parrafo(`Actividad económica:${n.actividad_economica ? ` ${n.actividad_economica}` : ''}`)
-    .linea('Tipo de establecimiento:')
-    .parrafo(n.tipo_establecimiento || 'Sucursal / Agencia');
+  // Actividad económica y tipo de establecimiento solo si están configurados
+  if (n.actividad_economica?.trim()) doc.parrafo(`Actividad económica: ${n.actividad_economica}`);
+  if (n.tipo_establecimiento?.trim()) doc.linea('Tipo de establecimiento:').parrafo(n.tipo_establecimiento);
   if (n.telefono) doc.linea(`Tel: ${n.telefono}`);
 
   doc.avanzar().separador('=').avanzar()
@@ -87,8 +86,6 @@ export function ticket(venta: VentaEnCola, c: ConfiguracionImpresion, impresora:
   doc.negrita().linea(`Total: $ ${numero(r.total)}`).normal();
 
   doc.alinear('izquierda')
-    .linea('Total en letras:')
-    .parrafo(dolaresEnLetras(r.total))
     .parrafo(`Condición de la operación: ${r.condicion ?? 'Efectivo'}`);
   (r.referencias ?? []).forEach((ref) => doc.parrafo(ref));
 

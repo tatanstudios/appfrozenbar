@@ -60,7 +60,8 @@ export class Documento {
 
   /** Bytes ESC/POS con la página de códigos CP850. */
   escPos(): Uint8Array {
-    const b: number[] = [0x1b, 0x40, 0x1b, 0x74, 0x02];
+    // ESC @, FS . (sale del modo chino: si no, «ó»+letra sale como un carácter chino), ESC t 2 (CP850)
+    const b: number[] = [0x1b, 0x40, 0x1c, 0x2e, 0x1b, 0x74, 0x02];
     for (const o of this.ordenes) {
       switch (o.t) {
         case 'alinear': b.push(0x1b, 0x61, o.n); break;

@@ -267,9 +267,9 @@ export default function Turno() {
 
       <Ventana visible={!!movimiento} titulo={movimiento === 'ingreso' ? 'Ingreso de efectivo' : 'Egreso de efectivo'} onCerrar={() => setMovimiento(null)} ancho={460}
         pie={<Boton estilo={{ flex: 1 }} titulo="Registrar" variante={movimiento === 'ingreso' ? 'exito' : 'peligro'} cargando={ocupado}
-          deshabilitado={!(Number(monto) > 0) || concepto.trim().length < 3} onPress={guardarMovimiento} />}>
+          deshabilitado={!(Number(monto) > 0)} onPress={guardarMovimiento} />}>
         <Campo etiqueta="Monto ($)" value={monto} onChangeText={setMonto} keyboardType="decimal-pad" placeholder="0.00" />
-        <Campo etiqueta="Concepto" value={concepto} onChangeText={setConcepto} placeholder={movimiento === 'ingreso' ? 'Cambio traído del banco...' : 'Pago a repartidor...'} />
+        <Campo etiqueta="Concepto (opcional)" value={concepto} onChangeText={setConcepto} placeholder={movimiento === 'ingreso' ? 'Cambio traído del banco...' : 'Pago a repartidor...'} />
       </Ventana>
 
       <Ventana visible={!!anulando} titulo="Anular movimiento" subtitulo={anulando ? `${anulando.concepto} · ${dinero(anulando.monto)}` : ''} onCerrar={() => setAnulando(null)} ancho={460}
