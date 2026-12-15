@@ -158,7 +158,7 @@ function FormDevolucion({ venta, onCerrar, onListo }: { venta: op.VentaDetalle; 
   };
 
   return (
-    <Ventana visible titulo={`Devolución de ${venta.numero}`} subtitulo="Pide autorización de un encargado. El reembolso sale del turno abierto." onCerrar={onCerrar} ancho={620}
+    <Ventana visible titulo={`Devolución de ${venta.numero}`} subtitulo="El reembolso sale del turno abierto." onCerrar={onCerrar} ancho={620}
       pie={<Boton estilo={{ flex: 1 }} titulo={`Devolver${elegidas.length ? ` ≈ ${dinero(estimado)}` : ''}`} variante="peligro" cargando={guardando}
         deshabilitado={!elegidas.length || motivo.trim().length < 3 || !metodoId} onPress={devolver} />}>
       {lineas.map((d) => {

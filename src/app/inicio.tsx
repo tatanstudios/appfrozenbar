@@ -92,7 +92,6 @@ export default function Inicio() {
             {turno ? <Text style={e.suave}>{turno.caja} · {turno.de ? `turno de ${turno.de}` : 'sin turno abierto'}</Text> : null}
           </View>
           {puede('manuales.ver') && <Boton titulo="Manuales" variante="contorno" chico onPress={() => router.push('/manuales' as Href)} />}
-          <Boton titulo="Caja" variante="contorno" chico onPress={() => router.push('/caja')} />
           <Boton titulo={usuario?.tiene_pin ? 'Mi PIN' : 'Crear PIN'} variante="contorno" chico onPress={() => setMiPin(true)} />
           <BotonBloquear />
           <Boton titulo="Salir" variante="neutro" chico onPress={() => setSaliendo(true)} />
