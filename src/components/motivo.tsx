@@ -1,4 +1,4 @@
-// Ventana para anular algo con motivo (compras, gastos, producción, mermas, pagos, abonos)
+// Ventana para anular algo con motivo opcional (compras, gastos, producción, mermas, pagos, abonos)
 import { useState } from 'react';
 import { Text } from 'react-native';
 
@@ -9,6 +9,7 @@ import { avisar } from '@/lib/aviso';
 
 type Props = {
   titulo: string; subtitulo?: string; aviso?: string; textoBoton?: string; ejemplo?: string;
+  obligatorio?: boolean; // abrir cajón: el servidor exige el motivo; al anular es opcional
   onCerrar: () => void; onConfirmar: (motivo: string) => Promise<{ message: string }>; onListo: () => void;
 };
 
@@ -17,7 +18,7 @@ export function VentanaMotivo({ visible, ...props }: Props & { visible: boolean 
   return visible ? <Contenido {...props} /> : null;
 }
 
-function Contenido({ titulo, subtitulo, aviso, textoBoton = 'Anular', ejemplo = 'Se registró por error...', onCerrar, onConfirmar, onListo }: Props) {
+function Contenido({ titulo, subtitulo, aviso, textoBoton = 'Anular', ejemplo = 'Se registró por error...', obligatorio = false, onCerrar, onConfirmar, onListo }: Props) {
   const [motivo, setMotivo] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -36,9 +37,9 @@ function Contenido({ titulo, subtitulo, aviso, textoBoton = 'Anular', ejemplo = 
 
   return (
     <Ventana visible titulo={titulo} subtitulo={subtitulo} onCerrar={onCerrar} ancho={480}
-      pie={<Boton estilo={{ flex: 1 }} titulo={textoBoton} variante="peligro" cargando={ocupado} deshabilitado={motivo.trim().length < 3} onPress={confirmar} />}>
+      pie={<Boton estilo={{ flex: 1 }} titulo={textoBoton} variante="peligro" cargando={ocupado} deshabilitado={obligatorio && motivo.trim().length < 3} onPress={confirmar} />}>
       {aviso ? <Text style={{ fontSize: 14, color: C.suave }}>{aviso}</Text> : null}
-      <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder={ejemplo} maxLength={300} autoFocus />
+      <Campo etiqueta={obligatorio ? 'Motivo' : 'Motivo (opcional)'} value={motivo} onChangeText={setMotivo} placeholder={ejemplo} maxLength={300} autoFocus />
     </Ventana>
   );
 }

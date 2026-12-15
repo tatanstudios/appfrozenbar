@@ -260,8 +260,8 @@ export default function TurnoDetallePantalla() {
         onCerrar={() => setMovimiento(null)} onListo={() => { setMovimiento(null); cargar(); }} />
 
       <Ventana visible={!!anulando} titulo="Anular movimiento" subtitulo={anulando ? `${anulando.concepto} · ${dinero(anulando.monto)}` : ''} onCerrar={() => setAnulando(null)} ancho={460}
-        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} deshabilitado={motivo.trim().length < 3} onPress={anular} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} />
+        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} onPress={anular} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} />
       </Ventana>
     </SafeAreaView>
   );

@@ -101,8 +101,8 @@ export default function VentaDetalle() {
 
       <Ventana visible={anulando} titulo="Anular venta" subtitulo={`${venta.numero} · ${dinero(venta.total)}. Devuelve el inventario y saca el dinero de la caja.`}
         onCerrar={() => setAnulando(false)} ancho={480}
-        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} deshabilitado={motivo.trim().length < 3} onPress={anular} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="Cobro equivocado..." />
+        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} onPress={anular} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="Cobro equivocado..." />
       </Ventana>
     </SafeAreaView>
   );

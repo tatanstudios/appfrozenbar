@@ -352,8 +352,8 @@ function FormCancelar({ pedido, onCerrar, onListo }: { pedido: op.PedidoEspecial
 
   return (
     <Ventana visible titulo={`Cancelar ${pedido.numero}`} onCerrar={onCerrar} ancho={500}
-      pie={<Boton estilo={{ flex: 1 }} titulo="Cancelar pedido" variante="peligro" cargando={guardando} deshabilitado={motivo.trim().length < 3} onPress={guardar} />}>
-      <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="El cliente ya no lo quiere..." maxLength={300} autoFocus />
+      pie={<Boton estilo={{ flex: 1 }} titulo="Cancelar pedido" variante="peligro" cargando={guardando} onPress={guardar} />}>
+      <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="El cliente ya no lo quiere..." maxLength={300} autoFocus />
       {pedido.anticipo > 0 && (
         <>
           <Text style={e.etiqueta}>Dejó {dinero(pedido.anticipo)} de anticipo</Text>

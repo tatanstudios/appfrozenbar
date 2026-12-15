@@ -108,8 +108,8 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
       <Ventana visible titulo="Cancelar producto" subtitulo={`${cantidad(modo.item.cantidad)} × ${modo.item.descripcion} · ${pedido.nombre}`}
         onCerrar={() => setModo({ tipo: 'pedido', ticketId: pedido.ticket_id })} ancho={460}
         pie={<Boton estilo={{ flex: 1 }} titulo="Cancelar producto" variante="peligro" cargando={ocupado}
-          deshabilitado={motivo.trim().length < 3} onPress={quitar} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
+          onPress={quitar} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
         <Text style={e.suave}>Pide el PIN del administrador.</Text>
       </Ventana>
     );

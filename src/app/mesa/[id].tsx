@@ -697,7 +697,7 @@ export default function TerminalMesa() {
 
       <Ventana visible={!!quitando} titulo="Cancelar producto" subtitulo={quitando ? `${cantidad(quitando.cantidad)} × ${quitando.descripcion} · ya se envió a ${quitando.area ?? 'la comanda'}` : ''}
         onCerrar={() => setQuitando(null)} ancho={460}
-        pie={<Boton estilo={{ flex: 1 }} titulo={quitando && cuantos < quitando.cantidad ? `Cancelar ${cantidad(cuantos)}` : 'Cancelar producto'} variante="peligro" onPress={quitarEnviado} cargando={ocupado} deshabilitado={motivo.trim().length < 3} />}>
+        pie={<Boton estilo={{ flex: 1 }} titulo={quitando && cuantos < quitando.cantidad ? `Cancelar ${cantidad(cuantos)}` : 'Cancelar producto'} variante="peligro" onPress={quitarEnviado} cargando={ocupado} />}>
         {quitando && quitando.cantidad > 1 && Number.isInteger(quitando.cantidad) && (
           <View style={e.fila}>
             <Text style={[e.grupo, { flex: 1 }]}>¿Cuántos cancelar? (de {cantidad(quitando.cantidad)})</Text>
@@ -706,14 +706,14 @@ export default function TerminalMesa() {
             <Pressable style={e.paso} onPress={() => setCuantos((c) => Math.min(quitando.cantidad, c + 1))}><Text style={e.pasoTexto}>+</Text></Pressable>
           </View>
         )}
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
         <Text style={e.suave}>Sale un aviso CANCELADO en su área. Pide el PIN del administrador.</Text>
       </Ventana>
 
       <Ventana visible={!!anulando} titulo={`Anular comanda #${anulando?.numero ?? ''}`} subtitulo={`${anulando?.area ?? 'General'} · se cancela lo que no se ha cobrado`}
         onCerrar={() => setAnulando(null)} ancho={460}
-        pie={<Boton estilo={{ flex: 1 }} titulo="Anular comanda" variante="peligro" onPress={anularComanda} cargando={ocupado} deshabilitado={motivo.trim().length < 3} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="Se envió a la mesa equivocada..." maxLength={200} />
+        pie={<Boton estilo={{ flex: 1 }} titulo="Anular comanda" variante="peligro" onPress={anularComanda} cargando={ocupado} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="Se envió a la mesa equivocada..." maxLength={200} />
         <Text style={e.suave}>Sale un aviso CANCELADO en su área. Pide el PIN del administrador.</Text>
       </Ventana>
 
@@ -736,8 +736,8 @@ export default function TerminalMesa() {
 
       <Ventana visible={liberando} titulo={`Liberar ${orden.terminal.nombre}`} subtitulo="Quedan productos sin cobrar o sin enviar: se cancelan."
         onCerrar={() => setLiberando(false)} ancho={460}
-        pie={<Boton estilo={{ flex: 1 }} titulo="Liberar mesa" variante="peligro" onPress={liberar} cargando={ocupado} deshabilitado={motivo.trim().length < 3} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} placeholder="Se fueron sin consumir..." maxLength={200} />
+        pie={<Boton estilo={{ flex: 1 }} titulo="Liberar mesa" variante="peligro" onPress={liberar} cargando={ocupado} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="Se fueron sin consumir..." maxLength={200} />
       </Ventana>
 
       <Ventana visible={!!renombrando} titulo="Nombre de la cuenta" subtitulo="Por ejemplo «Juan» o «Señora de rojo». Sale en la comanda y en la precuenta."

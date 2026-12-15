@@ -253,7 +253,7 @@ export default function Turno() {
         )}
       </ScrollView>
 
-      <VentanaMotivo visible={abriendoCajon} titulo="Abrir cajón" textoBoton="Abrir cajón"
+      <VentanaMotivo visible={abriendoCajon} titulo="Abrir cajón" textoBoton="Abrir cajón" obligatorio
         subtitulo="Sin una venta. Queda registrado quién lo abrió y por qué."
         aviso={puede('caja.abrir_cajon') ? undefined : 'Necesita el PIN del administrador.'}
         ejemplo="Cambiar un billete, contar el efectivo..."
@@ -273,8 +273,8 @@ export default function Turno() {
       </Ventana>
 
       <Ventana visible={!!anulando} titulo="Anular movimiento" subtitulo={anulando ? `${anulando.concepto} · ${dinero(anulando.monto)}` : ''} onCerrar={() => setAnulando(null)} ancho={460}
-        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} deshabilitado={motivo.trim().length < 3} onPress={anular} />}>
-        <Campo etiqueta="Motivo" value={motivo} onChangeText={setMotivo} />
+        pie={<Boton estilo={{ flex: 1 }} titulo="Anular" variante="peligro" cargando={ocupado} onPress={anular} />}>
+        <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} />
       </Ventana>
 
       <Ventana visible={cerrando} titulo="Cerrar turno" subtitulo="Cuenta la gaveta y escribe el total (incluye el fondo inicial). El dinero se queda en la caja: es el fondo del siguiente turno." onCerrar={() => setCerrando(false)} ancho={520}
