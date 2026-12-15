@@ -12,6 +12,7 @@ export interface Usuario {
   permissions: string[];
   tiene_pin?: boolean;
   pin_actualizado_at?: string | null;
+  caja_id?: number | null; // caja asignada: solo opera en esa (el admin nunca tiene)
 }
 
 export interface TerminalMapa {

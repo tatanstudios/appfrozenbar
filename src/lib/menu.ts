@@ -9,7 +9,7 @@ export interface Modulo { clave: string; titulo: string; detalle: string; ruta: 
 export const MODULOS: Modulo[] = [
   { clave: 'mesas', titulo: 'Mesas', detalle: 'Tomar órdenes, enviar comandas y cobrar', ruta: '/mesas', color: C.ocupada, permisos: ['pos.vender'] },
   { clave: 'venta', titulo: 'Venta rápida', detalle: 'Mostrador: cobrar sin mesa', ruta: '/venta', color: C.primario, permisos: ['pos.venta_rapida'] },
-  { clave: 'comandas', titulo: 'Comandas enviadas', detalle: 'Las que enviaste en este turno: ver por mesa y reimprimir', ruta: '/comandas' as Href, color: '#DB2777', permisos: ['pos.vender'] },
+  { clave: 'comandas', titulo: 'Comandas enviadas', detalle: 'Las que enviaste en este turno: ver por mesa y reimprimir', ruta: '/comandas' as Href, color: '#DB2777', permisos: ['pos.comandas_enviadas'] },
   { clave: 'turno', titulo: 'Caja y turno', detalle: 'Ingresos, egresos, cierre y cambio de turno', ruta: '/turno', color: C.exito, permisos: ['caja.abrir', 'caja.cerrar', 'caja.movimientos'], sinTurno: true },
   { clave: 'monitor', titulo: 'Monitor de cajas', detalle: 'Cómo va el dinero de todas las cajas', ruta: '/monitor' as Href, color: '#047857', permisos: ['caja.historial'], sinTurno: true },
   { clave: 'ventas', titulo: 'Ventas', detalle: 'Historial, reimprimir y anular', ruta: '/ventas', color: '#7C3AED', permisos: ['pos.historial', 'pos.vender'] },

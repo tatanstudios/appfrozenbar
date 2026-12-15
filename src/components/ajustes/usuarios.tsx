@@ -9,16 +9,19 @@ import { mensajeError } from '@/lib/api';
 import { avisar, confirmar } from '@/lib/aviso';
 import { fecha } from '@/lib/formato';
 import * as op from '@/lib/operaciones';
+import { getCatalogosCaja } from '@/lib/servicios';
 
 // ── Usuarios ──────────────────────────────────────────────────
 export function Usuarios() {
   const [lista, setLista] = useState<op.UsuarioLista[] | null>(null);
   const [roles, setRoles] = useState<Record<string, string>>({});
+  const [cajas, setCajas] = useState<{ id: number; nombre: string }[]>([]);
   const [editando, setEditando] = useState<{ item: op.UsuarioLista | null } | null>(null);
 
   const cargar = useCallback(() => {
     op.getUsuarios().then(setLista).catch((err) => avisar('No se pudieron cargar', mensajeError(err)));
     op.getRoles().then(setRoles).catch(() => null);
+    getCatalogosCaja().then((c) => setCajas(c.cajas)).catch(() => null);
   }, []);
   useEffect(cargar, [cargar]);
 
@@ -37,22 +40,26 @@ export function Usuarios() {
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
             <Etiqueta texto={u.rol} fondo="#E0E7FF" color="#3730A3" />
             <Text style={e.suave}>{u.pin_actualizado_at ? 'Tiene PIN' : 'Sin PIN'}</Text>
+            {u.caja && <Text style={e.suave}>Caja: {u.caja}</Text>}
             {!u.estado && <Etiqueta texto="Desactivado" fondo="#FEE2E2" color="#B91C1C" />}
           </View>
         </Pressable>
       ))}
-      {editando && <FormUsuario item={editando.item} roles={roles} onCerrar={() => setEditando(null)} onListo={() => { setEditando(null); cargar(); }} />}
+      {editando && <FormUsuario item={editando.item} roles={roles} cajas={cajas} onCerrar={() => setEditando(null)} onListo={() => { setEditando(null); cargar(); }} />}
     </ScrollView>
   );
 }
 
-function FormUsuario({ item, roles, onCerrar, onListo }: { item: op.UsuarioLista | null; roles: Record<string, string>; onCerrar: () => void; onListo: () => void }) {
+function FormUsuario({ item, roles, cajas, onCerrar, onListo }: { item: op.UsuarioLista | null; roles: Record<string, string>; cajas: { id: number; nombre: string }[]; onCerrar: () => void; onListo: () => void }) {
   const [nombre, setNombre] = useState(item?.nombre ?? '');
   const [email, setEmail] = useState(item?.correo ?? '');
   const [password, setPassword] = useState('');
   const idDelRol = Object.entries(roles).find(([, n]) => n === item?.rol)?.[0];
   const [rolId, setRolId] = useState<number | null>(idDelRol ? Number(idDelRol) : Number(Object.entries(roles).find(([, n]) => n === 'mesero')?.[0] ?? 0) || null);
   const [activo, setActivo] = useState(item?.estado ?? true);
+  // 0 = sin caja asignada (usa la de la tablet)
+  const [cajaId, setCajaId] = useState<number>(item?.caja_id ?? 0);
+  const esAdmin = roles[String(rolId)] === 'admin';
   const [guardando, setGuardando] = useState(false);
 
   const error = !nombre.trim() ? 'Escribe el nombre' : !/^\S+@\S+\.\S+$/.test(email.trim()) ? 'Escribe un correo válido'
@@ -64,8 +71,8 @@ function FormUsuario({ item, roles, onCerrar, onListo }: { item: op.UsuarioLista
     setGuardando(true);
     try {
       const r = item
-        ? await op.actualizarUsuario(item.id, { nombre: nombre.trim(), email: email.trim(), password: password || undefined, rol: rolId!, estado: activo })
-        : await op.crearUsuario({ nombre: nombre.trim(), email: email.trim(), password, rol: roles[String(rolId)] });
+        ? await op.actualizarUsuario(item.id, { nombre: nombre.trim(), email: email.trim(), password: password || undefined, rol: rolId!, estado: activo, caja_id: esAdmin ? null : cajaId || null })
+        : await op.crearUsuario({ nombre: nombre.trim(), email: email.trim(), password, rol: roles[String(rolId)], caja_id: esAdmin ? null : cajaId || null });
       avisar(r.message ?? 'Usuario guardado');
       onListo();
     } catch (err) {
@@ -100,6 +107,13 @@ function FormUsuario({ item, roles, onCerrar, onListo }: { item: op.UsuarioLista
       {item && password ? <Text style={e.suave}>Al cambiar la contraseña se cierran sus sesiones abiertas.</Text> : null}
       <Seccion titulo="Rol" />
       <Opciones opciones={Object.entries(roles).map(([id, n]) => ({ valor: Number(id), texto: n }))} valor={rolId} onCambiar={setRolId} />
+      {!esAdmin && cajas.length > 0 && (
+        <>
+          <Seccion titulo="Caja asignada" />
+          <Opciones opciones={[{ valor: 0, texto: 'Sin caja (la de la tablet)' }, ...cajas.map((c) => ({ valor: c.id, texto: c.nombre }))]} valor={cajaId} onCambiar={setCajaId} />
+          <Text style={e.suave}>{cajaId ? 'Solo podrá abrir turno, vender y registrar dinero en esta caja.' : 'Usa la caja de la tablet donde entre.'}</Text>
+        </>
+      )}
       {item && <Interruptor titulo="Activo" detalle="Desactivado no puede entrar y pierde sus sesiones abiertas" valor={activo} onCambiar={setActivo} />}
       {item?.pin_actualizado_at && <Boton titulo="Borrar su PIN (si lo olvidó)" variante="contorno" onPress={borrarPin} />}
     </Ventana>

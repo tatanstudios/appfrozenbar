@@ -16,7 +16,7 @@ type Turno = Awaited<ReturnType<typeof getTurnoActual>>;
 
 // Caja de esta tablet y su turno. Para cobrar hace falta un turno abierto.
 export default function CajaPantalla() {
-  const { cajaId, fijarCaja, puede, usuario } = useSesion();
+  const { cajaId, cajaAsignada, fijarCaja, puede, usuario } = useSesion();
   const [cajas, setCajas] = useState<Caja[] | null>(null);
   const [turno, setTurno] = useState<Turno | null>(null);
   const [fondo, setFondo] = useState('');
@@ -71,11 +71,15 @@ export default function CajaPantalla() {
     <SafeAreaView style={e.pantalla}>
       <ScrollView contentContainerStyle={e.contenido}>
         <Text style={e.titulo}>Caja de esta tablet</Text>
-        <Text style={e.suave}>Las ventas que se cobren aquí entran al turno de esta caja.</Text>
+        <Text style={e.suave}>
+          {cajaAsignada
+            ? 'Tu usuario tiene asignada esta caja: solo puedes abrir turno, vender y registrar dinero en ella.'
+            : 'Las ventas que se cobren aquí entran al turno de esta caja.'}
+        </Text>
 
         <View style={e.cajas}>
-          {cajas.map((c) => (
-            <Pressable key={c.id} onPress={() => elegir(c.id)}
+          {cajas.filter((c) => !cajaAsignada || c.id === cajaId).map((c) => (
+            <Pressable key={c.id} onPress={() => elegir(c.id)} disabled={cajaAsignada}
               style={[e.caja, cajaId === c.id && { borderColor: C.primario, backgroundColor: '#EFF6FF' }]}>
               <Text style={e.cajaNombre}>{c.nombre}</Text>
               <Text style={e.suave}>{c.turno_abierto ? `Turno abierto por ${c.turno_abierto.usuario}` : 'Sin turno abierto'}</Text>

@@ -12,6 +12,7 @@ interface Sesion {
   servidor: string;
   usuario: Usuario | null;
   cajaId: number | null;
+  cajaAsignada: boolean;       // el usuario tiene caja asignada (Usuarios › Editar): no puede cambiarla
   fijarServidor: (valor: string) => Promise<void>;
   entrar: (email: string, password: string) => Promise<void>;
   tabletRegistrada: boolean;   // ya alguien entró aquí con correo y contraseña: se puede entrar con PIN
@@ -43,7 +44,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const [listo, setListo] = useState(false);
   const [servidor, setServidor] = useState('');
   const [usuario, setUsuario] = useState<Usuario | null>(null);
-  const [cajaId, setCajaId] = useState<number | null>(null);
+  const [cajaTablet, setCajaId] = useState<number | null>(null);
+  // Con caja asignada se usa esa; la de la tablet se conserva para quien entre después
+  const asignada = usuario?.caja_id ?? null;
+  const cajaId = asignada ?? cajaTablet;
   const [bloqueada, setBloqueada] = useState(false);
   const [dispositivo, setDispositivo] = useState<string | null>(null);
 
@@ -154,10 +158,11 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   }, [limpiarSesion]);
 
   const fijarCaja = useCallback(async (id: number | null) => {
+    if (asignada) return;
     setCajaId(id);
     if (id) await guardar(K.caja, String(id));
     else await borrar(K.caja);
-  }, []);
+  }, [asignada]);
 
   const refrescarUsuario = useCallback(async () => {
     try {
@@ -207,8 +212,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   );
 
   const valor = useMemo(
-    () => ({ listo, servidor, usuario, cajaId, fijarServidor, entrar, tabletRegistrada: !!dispositivo, entrarConPin, salir, fijarCaja, puede, refrescarUsuario, bloqueada, bloquear, desbloquear }),
-    [listo, servidor, usuario, cajaId, fijarServidor, entrar, dispositivo, entrarConPin, salir, fijarCaja, puede, refrescarUsuario, bloqueada, bloquear, desbloquear],
+    () => ({ listo, servidor, usuario, cajaId, cajaAsignada: !!asignada, fijarServidor, entrar, tabletRegistrada: !!dispositivo, entrarConPin, salir, fijarCaja, puede, refrescarUsuario, bloqueada, bloquear, desbloquear }),
+    [listo, servidor, usuario, cajaId, asignada, fijarServidor, entrar, dispositivo, entrarConPin, salir, fijarCaja, puede, refrescarUsuario, bloqueada, bloquear, desbloquear],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

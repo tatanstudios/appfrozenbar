@@ -595,12 +595,12 @@ export const quitarTrabajosConError = () => api.delete<{ message: string }>('/im
 export const probarProduccion = (id: number) => api.post<{ success: boolean; message: string }>(`/admin/impresora/${id}/test-produccion`, {}, 20000);
 
 // ── Usuarios, roles y permisos ────────────────────────────────
-export interface UsuarioLista { id: number; nombre: string; correo: string; estado: boolean; rol: string; ultimo_acceso: string | null; pin_actualizado_at: string | null }
+export interface UsuarioLista { id: number; nombre: string; correo: string; estado: boolean; rol: string; caja_id: number | null; caja: string | null; ultimo_acceso: string | null; pin_actualizado_at: string | null }
 export const getUsuarios = () => api.get<UsuarioLista[]>('/admin/usuarios/tabla');
 export const getRoles = async () => (await api.get<{ roles: Record<string, string> }>('/admin/roles/tabla')).roles;
-export const crearUsuario = (datos: { nombre: string; email: string; password: string; rol: string }) =>
+export const crearUsuario = (datos: { nombre: string; email: string; password: string; rol: string; caja_id: number | null }) =>
   api.post<{ message: string }>('/admin/permisos/nuevo-usuario', datos);
-export const actualizarUsuario = (id: number, datos: { nombre: string; email: string; password?: string; rol: number; estado: boolean }) =>
+export const actualizarUsuario = (id: number, datos: { nombre: string; email: string; password?: string; rol: number; estado: boolean; caja_id: number | null }) =>
   api.put<{ message: string }>(`/admin/actualizar/administrador/${id}`, datos);
 export const borrarPinUsuario = (id: number) => api.delete<{ message: string }>(`/admin/usuarios/${id}/pin`);
 
