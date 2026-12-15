@@ -6,13 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DocumentoRegistrado, type DocumentoRegistradoDatos } from '@/components/documentoRegistrado';
 import { Encabezado } from '@/components/encabezado';
 import { SelectorFecha } from '@/components/filtroFechas';
-import { OpcionesBuscables } from '@/components/formulario';
 import { ProveedorForm } from '@/components/proveedorForm';
 import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
 import { avisar } from '@/lib/aviso';
-import { cantidad as formatoCantidad, dinero, hoy, nuevoUuid } from '@/lib/formato';
+import { dinero, hoy, nuevoUuid } from '@/lib/formato';
 import * as op from '@/lib/operaciones';
 import { useSesion } from '@/lib/sesion';
 import { sinTildes } from '@/lib/texto';
@@ -25,7 +24,8 @@ const masDias = (f: string, dias: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-interface Linea { clave: string; producto: op.ProductoCompra; unidadId: number | null; cantidad: string; costo: string }
+// Se escribe a mano: qué se compró, cuánto y a qué precio (no se lleva inventario)
+interface Linea { clave: string; descripcion: string; cantidad: string; precio: string }
 
 const DOCUMENTOS = [['factura', 'Factura'], ['ccf', 'Crédito fiscal'], ['ticket', 'Ticket'], ['otro', 'Otro']] as const;
 
@@ -41,11 +41,10 @@ function Opciones<T extends string>({ valor, opciones, onCambiar }: { valor: T; 
   );
 }
 
-// Registrar lo que se compró: entra al inventario y actualiza el costo promedio
+// Registrar lo que se compró: producto escrito, cantidad y precio (no mueve inventario)
 export default function NuevaCompra() {
   const { cajaId, puede } = useSesion();
   const [proveedores, setProveedores] = useState<op.Proveedor[] | null>(null);
-  const [catalogo, setCatalogo] = useState<Awaited<ReturnType<typeof op.getCatalogoCompras>> | null>(null);
   const [proveedorId, setProveedorId] = useState<number | null>(null);
   const [fechaCompra, setFechaCompra] = useState(hoy());
   const [documento, setDocumento] = useState<(typeof DOCUMENTOS)[number][0]>('ticket');
@@ -54,8 +53,7 @@ export default function NuevaCompra() {
   const [origen, setOrigen] = useState<'caja' | 'externo'>('caja');
   const [dias, setDias] = useState('');
   const [lineas, setLineas] = useState<Linea[]>([]);
-  const [totalFactura, setTotalFactura] = useState('');
-  const [buscando, setBuscando] = useState<'producto' | 'proveedor' | null>(null);
+  const [buscando, setBuscando] = useState<'proveedor' | null>(null);
   const [nuevoProveedor, setNuevoProveedor] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -63,26 +61,18 @@ export default function NuevaCompra() {
   const uuid = useRef(nuevoUuid());
 
   useEffect(() => {
-    Promise.all([op.getProveedores(), op.getCatalogoCompras()])
-      .then(([p, c]) => { setProveedores(p); setCatalogo(c); })
+    op.getProveedores()
+      .then(setProveedores)
       .catch((err) => avisar('No se pudo cargar', mensajeError(err)));
   }, []);
 
-  const unidades = catalogo?.unidades ?? [];
-
-  const agregar = (p: op.ProductoCompra) => {
-    setLineas((ls) => [...ls, { clave: nuevoUuid(), producto: p, unidadId: p.unidad_medida_id, cantidad: '', costo: '' }]);
-    setBuscando(null);
-    setBusqueda('');
-  };
+  const agregar = () => setLineas((ls) => [...ls, { clave: nuevoUuid(), descripcion: '', cantidad: '1', precio: '' }]);
 
   const cambiar = (clave: string, cambios: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)));
 
-  // El costo que se escribe es lo pagado por toda la línea (verduras: cantidad 1, $20.00): no se multiplica
-  const total = Math.round(lineas.reduce((t, l) => t + Math.round(Number(l.costo || 0) * 100) / 100, 0) * 100) / 100;
-  // Total impreso en la factura del proveedor: si no cuadra con lo digitado, algo está mal
-  const factura = totalFactura.trim() === '' ? null : Number(totalFactura.replace(',', '.'));
-  const diferencia = factura === null || !Number.isFinite(factura) ? 0 : Math.round((total - factura) * 100) / 100;
+  const num = (v: string) => Number(v.replace(',', '.')) || 0;
+  const subtotalDe = (l: Linea) => Math.round(num(l.cantidad) * num(l.precio) * 100) / 100;
+  const total = Math.round(lineas.reduce((t, l) => t + subtotalDe(l), 0) * 100) / 100;
   const proveedor = proveedores?.find((p) => p.id === proveedorId);
   const diasNum = Math.floor(Number(dias));
   const diasValidos = dias.trim() !== '' && Number.isFinite(diasNum) && diasNum >= 0;
@@ -98,15 +88,14 @@ export default function NuevaCompra() {
 
   const encontrados = useMemo(() => {
     const t = sinTildes(busqueda.trim());
-    if (buscando === 'proveedor') return (proveedores ?? []).filter((p) => !t || sinTildes(p.nombre).includes(t));
-    return (catalogo?.productos ?? []).filter((p) => !t || sinTildes(p.nombre).includes(t) || p.sku?.toLowerCase() === t).slice(0, 60);
-  }, [busqueda, buscando, proveedores, catalogo]);
+    return (proveedores ?? []).filter((p) => !t || sinTildes(p.nombre).includes(t));
+  }, [busqueda, proveedores]);
 
   const guardar = async () => {
     if (!proveedorId) return avisar('Elige el proveedor');
     if (lineas.length === 0) return avisar('Agrega al menos un producto');
-    if (lineas.some((l) => !(Number(l.cantidad) > 0))) return avisar('Falta la cantidad', 'Escribe cuánto llegó de cada producto.');
-    if (diferencia !== 0) return avisar('El total no cuadra con la factura', `Lo digitado suma ${dinero(total)} y la factura dice ${dinero(factura ?? 0)}. Revisa cantidades y costos.`);
+    if (lineas.some((l) => !l.descripcion.trim())) return avisar('Falta el producto', 'Escribe qué se compró en cada línea.');
+    if (lineas.some((l) => !(num(l.cantidad) > 0))) return avisar('Falta la cantidad', 'Escribe cuánto se compró de cada producto.');
     if (condicion === 'credito' && !diasValidos) return avisar('Escribe en cuántos días vence la compra');
     if (condicion === 'contado' && origen === 'caja' && !cajaId) return avisar('Elige la caja de esta tablet');
     setGuardando(true);
@@ -115,7 +104,7 @@ export default function NuevaCompra() {
         uuid: uuid.current, proveedor_id: proveedorId, fecha: fechaCompra, tipo_documento: documento,
         numero_documento: numero.trim() || undefined, condicion,
         fecha_vencimiento: condicion === 'credito' ? masDias(fechaCompra, diasNum) : undefined,
-        items: lineas.map((l) => ({ producto_id: l.producto.id, unidad_medida_id: l.unidadId, cantidad: Number(l.cantidad), costo_total: Number(l.costo || 0) })),
+        items: lineas.map((l) => ({ descripcion: l.descripcion.trim(), cantidad: num(l.cantidad), costo_unitario: num(l.precio) })),
         pago: condicion === 'contado' ? { origen, caja_id: origen === 'caja' ? cajaId ?? undefined : undefined } : undefined,
       });
       setRegistrada({
@@ -133,11 +122,11 @@ export default function NuevaCompra() {
     }
   };
 
-  if (!proveedores || !catalogo) return <Cargando />;
+  if (!proveedores) return <Cargando />;
 
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
-      <Encabezado titulo="Nueva compra" subtitulo="Lo comprado entra al inventario con su costo" />
+      <Encabezado titulo="Nueva compra" subtitulo="Escribe lo que compraste, la cantidad y el precio" />
       <ScrollView contentContainerStyle={e.contenido} keyboardShouldPersistTaps="handled">
         <View style={e.bloque}>
           <Text style={e.etiqueta}>Proveedor</Text>
@@ -154,44 +143,26 @@ export default function NuevaCompra() {
         <View style={e.bloque}>
           <View style={e.fila}>
             <Text style={[e.etiqueta, { flex: 1 }]}>Productos ({lineas.length})</Text>
-            <Boton chico titulo="+ Agregar producto" onPress={() => { setBusqueda(''); setBuscando('producto'); }} />
+            <Boton chico titulo="+ Agregar producto" onPress={agregar} />
           </View>
-          {lineas.map((l) => {
-            const tipo = l.producto.unidad_tipo;
-            const opcionesUnidad = unidades.filter((u) => !tipo || u.tipo === tipo);
-            // El costo es el total de la línea: se muestra a cuánto sale cada unidad
-            const elegida = unidades.find((u) => u.id === l.unidadId);
-            const base = unidades.find((u) => u.id === l.producto.unidad_medida_id);
-            const cant = Number(l.cantidad || 0);
-            const sub = Number(l.costo || 0);
-            const enBase = elegida && base ? cant * elegida.factor_base / base.factor_base : cant;
-            const abrevBase = base?.abreviatura ?? l.producto.unidad ?? '';
-            const convierte = !!elegida && !!base && elegida.id !== base.id;
-            return (
-              <View key={l.clave} style={e.linea}>
-                <View style={e.fila}>
-                  <Text style={[e.lineaNombre, { flex: 1 }]}>{l.producto.nombre}</Text>
-                  <Pressable onPress={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))} hitSlop={8}><Text style={e.quitar}>Quitar</Text></Pressable>
+          {lineas.length === 0 && <Text style={e.suave}>Toca «+ Agregar producto» y escribe qué compraste.</Text>}
+          {lineas.map((l) => (
+            <View key={l.clave} style={e.linea}>
+              <View style={e.fila}>
+                <View style={{ flex: 1 }}>
+                  <Campo etiqueta="Producto" value={l.descripcion} onChangeText={(v) => cambiar(l.clave, { descripcion: v })}
+                    placeholder="Ej. Leche, hielo, vasos..." maxLength={150} autoFocus={!l.descripcion}
+                    style={!l.descripcion.trim() ? { borderColor: C.peligro } : undefined} />
                 </View>
-                {/* En qué viene: se busca («fardo», «quintal») cuando hay muchas */}
-                <OpcionesBuscables opciones={opcionesUnidad.map((u) => ({ valor: u.id, texto: u.nombre }))} valor={l.unidadId}
-                  onCambiar={(id) => cambiar(l.clave, { unidadId: id })} placeholder="Buscar unidad (fardo, quintal, galón...)" />
-                <View style={e.fila}>
-                  <View style={{ flex: 1 }}><Campo etiqueta="Cantidad" value={l.cantidad} onChangeText={(v) => cambiar(l.clave, { cantidad: v })} keyboardType="decimal-pad" placeholder="¿Cuánto llegó?" style={!(Number(l.cantidad) > 0) ? { borderColor: C.peligro } : undefined} /></View>
-                  <View style={{ flex: 1 }}><Campo etiqueta="Costo total ($)" value={l.costo} onChangeText={(v) => cambiar(l.clave, { costo: v })} keyboardType="decimal-pad" placeholder="¿Cuánto pagaste?" /></View>
-                  <Text style={e.subtotal}>{dinero(sub)}</Text>
-                </View>
-                {convierte ? (
-                  <Text style={e.suave}>
-                    {cant > 0 ? `= ${formatoCantidad(enBase)} ${abrevBase}` : `1 ${elegida?.nombre} = ${formatoCantidad(elegida!.factor_base / base!.factor_base)} ${abrevBase}`}
-                    {sub > 0 && enBase > 0 ? ` · ${dinero(sub / enBase)} c/${abrevBase}` : ''}
-                  </Text>
-                ) : sub > 0 && cant > 0 ? (
-                  <Text style={e.suave}>{dinero(sub / cant)} c/{elegida?.abreviatura ?? abrevBase ?? 'u'}</Text>
-                ) : null}
+                <Pressable onPress={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))} hitSlop={8}><Text style={e.quitar}>Quitar</Text></Pressable>
               </View>
-            );
-          })}
+              <View style={e.fila}>
+                <View style={{ flex: 1 }}><Campo etiqueta="Cantidad" value={l.cantidad} onChangeText={(v) => cambiar(l.clave, { cantidad: v })} keyboardType="decimal-pad" placeholder="1" style={!(num(l.cantidad) > 0) ? { borderColor: C.peligro } : undefined} /></View>
+                <View style={{ flex: 1 }}><Campo etiqueta="Precio ($)" value={l.precio} onChangeText={(v) => cambiar(l.clave, { precio: v })} keyboardType="decimal-pad" placeholder="Precio de cada uno" /></View>
+                <Text style={e.subtotal}>{dinero(subtotalDe(l))}</Text>
+              </View>
+            </View>
+          ))}
         </View>
 
         <View style={e.bloque}>
@@ -222,32 +193,25 @@ export default function NuevaCompra() {
             <Text style={[e.total, { flex: 1 }]}>Total</Text>
             <Text style={e.total}>{dinero(total)}</Text>
           </View>
-          <Campo etiqueta="Total de la factura (para comparar)" value={totalFactura} onChangeText={setTotalFactura} keyboardType="decimal-pad" placeholder="Opcional" />
-          {factura !== null && (diferencia === 0
-            ? <Text style={{ color: C.exito, fontWeight: '600' }}>Cuadra con la factura</Text>
-            : <Text style={{ color: C.peligro, fontWeight: '600' }}>No cuadra: diferencia de {dinero(Math.abs(diferencia))}. Revisa cantidades y costos.</Text>)}
           <Boton titulo="Registrar compra" variante="exito" cargando={guardando} onPress={guardar} />
         </View>
       </ScrollView>
 
-      <Ventana visible={!!buscando} titulo={buscando === 'proveedor' ? 'Elegir proveedor' : 'Agregar producto'} onCerrar={() => setBuscando(null)} ancho={560}>
+      <Ventana visible={!!buscando} titulo="Elegir proveedor" onCerrar={() => setBuscando(null)} ancho={560}>
         <TextInput style={e.buscar} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar" placeholderTextColor={C.tenue} autoFocus />
-        {buscando === 'proveedor' && puede('proveedores.gestionar') && (
+        {puede('proveedores.gestionar') && (
           <Boton titulo="+ Nuevo proveedor" variante="contorno" onPress={() => { setBuscando(null); setNuevoProveedor(true); }} />
         )}
         <FlatList
-          data={encontrados as (op.Proveedor | op.ProductoCompra)[]}
+          data={encontrados}
           keyExtractor={(x) => String(x.id)}
           scrollEnabled={false}
           contentContainerStyle={{ gap: 6 }}
-          ListEmptyComponent={<Text style={e.suave}>{buscando === 'proveedor' ? 'Sin proveedores con ese nombre: toca «+ Nuevo proveedor».' : 'Sin resultados'}</Text>}
+          ListEmptyComponent={<Text style={e.suave}>Sin proveedores con ese nombre: toca «+ Nuevo proveedor».</Text>}
           renderItem={({ item }) => (
-            <Pressable style={e.resultado} onPress={() => {
-              if (buscando === 'proveedor') elegirProveedor(item as op.Proveedor); else agregar(item as op.ProductoCompra);
-            }}>
+            <Pressable style={e.resultado} onPress={() => elegirProveedor(item)}>
               <Text style={e.lineaNombre}>{item.nombre}</Text>
-              {'unidad' in item && <Text style={e.suave}>{item.unidad ?? ''} · costo {dinero(item.costo_unitario)}</Text>}
-              {'saldo' in item && item.saldo > 0 && <Text style={e.suave}>Se le debe {dinero(item.saldo)}</Text>}
+              {item.saldo > 0 && <Text style={e.suave}>Se le debe {dinero(item.saldo)}</Text>}
             </Pressable>
           )}
         />
