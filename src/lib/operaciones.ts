@@ -529,7 +529,9 @@ export const getHistorialTurnos = (filtros: { desde?: string; hasta?: string; ca
 
 // ── Mesas y cocina: áreas, categorías y terminales ────────────
 export interface AreaPrep { id: number; nombre: string; color: string | null; impresora_id: number | null; activo: boolean }
-export const getAreas = () => api.get<{ areas: AreaPrep[]; impresoras: { id: number; nombre: string; uso: string }[]; categorias: { id: number; nombre: string; area_preparacion_id: number | null }[] }>('/mesas/config/areas');
+export const getAreas = () => api.get<{ areas: AreaPrep[]; impresoras: { id: number; nombre: string; uso: string }[]; categorias: CategoriaArea[] }>('/mesas/config/areas');
+// estado: también se crean y editan desde aquí (guardarCategoria, permiso catalogos.gestionar)
+export interface CategoriaArea { id: number; nombre: string; area_preparacion_id: number | null; estado: boolean }
 export const guardarArea = (datos: { nombre: string; color: string | null; impresora_id: number | null; activo: boolean }, id?: number) =>
   id ? api.put<{ message: string }>(`/mesas/config/areas/${id}`, datos) : api.post<{ message: string }>('/mesas/config/areas', datos);
 export const asignarAreas = (asignaciones: { categoria_id: number; area_id: number | null }[]) =>

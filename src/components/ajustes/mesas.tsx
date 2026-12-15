@@ -9,6 +9,7 @@ import { mensajeError } from '@/lib/api';
 import { avisar } from '@/lib/aviso';
 import * as op from '@/lib/operaciones';
 import { getCatalogosCaja } from '@/lib/servicios';
+import { useSesion } from '@/lib/sesion';
 
 const COLORES = ['#DB2777', '#0891B2', '#D97706', '#16A34A', '#7C3AED', '#2563EB', '#DC2626', '#4B5563'];
 const TIPOS = [{ valor: 'mesa', texto: 'Mesa' }, { valor: 'caja', texto: 'Caja (mostrador)' }];
@@ -20,6 +21,9 @@ export function MesasCocina() {
   const [area, setArea] = useState<{ item: op.AreaPrep | null } | null>(null);
   const [terminal, setTerminal] = useState<{ item: op.TerminalConfig | null } | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [categoria, setCategoria] = useState<{ item: op.CategoriaArea | null } | null>(null);
+  const { puede } = useSesion();
+  const editaCategorias = puede('catalogos.gestionar');
 
   const cargar = useCallback(() => {
     op.getAreas().then((a) => {
@@ -68,11 +72,20 @@ export function MesasCocina() {
       </View>
 
       <View style={e.bloque}>
-        <Text style={e.titulo}>¿A qué área va cada categoría?</Text>
+        <View style={e.cabecera}>
+          <View style={{ flex: 1 }}>
+            <Text style={e.titulo}>¿A qué área va cada categoría?</Text>
+            {editaCategorias && <Text style={e.suave}>Toca el nombre de una categoría para editarla.</Text>}
+          </View>
+          {editaCategorias && <Boton titulo="+ Categoría" chico onPress={() => setCategoria({ item: null })} />}
+        </View>
         <Text style={e.suave}>Define en qué comanda sale cada producto. Lo que se entrega directo (sándwiches y postres de vitrina, bebidas embotelladas) va en «Sin comanda»: solo sale el ticket de venta.</Text>
         {(areas?.categorias ?? []).map((c) => (
           <View key={c.id} style={e.filaCategoria}>
-            <Text style={[e.nombre, { minWidth: 160 }]}>{c.nombre}</Text>
+            <Pressable disabled={!editaCategorias} onPress={() => setCategoria({ item: c })} style={[{ minWidth: 160 }, !c.estado && { opacity: 0.5 }]}>
+              <Text style={[e.nombre, editaCategorias && e.enlace]}>{c.nombre}{editaCategorias ? ' ✎' : ''}</Text>
+              {!c.estado && <Text style={e.suave}>Inactiva</Text>}
+            </Pressable>
             <View style={{ flex: 1 }}>
               <Opciones opciones={[{ valor: 0, texto: 'Sin comanda' }, ...(areas?.areas ?? []).filter((a) => a.activo).map((a) => ({ valor: a.id, texto: a.nombre }))]}
                 valor={asignadas[c.id] ?? 0} onCambiar={(id) => setAsignadas((x) => ({ ...x, [c.id]: id || null }))} />
@@ -103,6 +116,7 @@ export function MesasCocina() {
       </View>
 
       {area && areas && <FormArea item={area.item} impresoras={areas.impresoras} onCerrar={() => setArea(null)} onListo={() => { setArea(null); cargar(); }} />}
+      {categoria && <FormCategoria item={categoria.item} onCerrar={() => setCategoria(null)} onListo={() => { setCategoria(null); cargar(); }} />}
       {terminal && <FormTerminal item={terminal.item} zonas={terminales?.zonas ?? []} siguiente={(terminales?.terminales.length ?? 0) + 1}
         onCerrar={() => setTerminal(null)} onListo={() => { setTerminal(null); cargar(); }} />}
     </ScrollView>
@@ -139,6 +153,32 @@ function FormArea({ item, impresoras, onCerrar, onListo }: { item: op.AreaPrep |
       <Opciones opciones={[{ valor: 0, texto: 'La predeterminada de comandas' }, ...impresoras.map((i) => ({ valor: i.id, texto: i.nombre }))]}
         valor={impresoraId ?? 0} onCambiar={(v) => setImpresoraId(v || null)} />
       {item && <Interruptor titulo="Activa" valor={activo} onCambiar={setActivo} />}
+    </Ventana>
+  );
+}
+
+// Nombre y si está activa; el área se elige en la lista (las nuevas quedan «Sin comanda» hasta asignarles una)
+function FormCategoria({ item, onCerrar, onListo }: { item: op.CategoriaArea | null; onCerrar: () => void; onListo: () => void }) {
+  const [nombre, setNombre] = useState(item?.nombre ?? '');
+  const [activa, setActiva] = useState(item ? !!item.estado : true);
+  const [guardando, setGuardando] = useState(false);
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      await op.guardarCategoria({ nombre: nombre.trim(), estado: activa }, item?.id);
+      avisar(item ? 'Categoría actualizada' : 'Categoría creada', item ? undefined : 'Elige en la lista a qué área va.');
+      onListo();
+    } catch (err) {
+      avisar('No se pudo guardar', mensajeError(err));
+    } finally {
+      setGuardando(false);
+    }
+  };
+  return (
+    <Ventana visible titulo={item ? `Editar ${item.nombre}` : 'Nueva categoría'} onCerrar={onCerrar} ancho={480}
+      pie={<Boton estilo={{ flex: 1 }} titulo="Guardar" cargando={guardando} deshabilitado={!nombre.trim()} onPress={guardar} />}>
+      <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} placeholder="Frappés, Cafés calientes, Postres..." maxLength={100} autoFocus={!item} />
+      {item && <Interruptor titulo="Activa" detalle="Inactiva: no se ofrece al crear productos." valor={activa} onCambiar={setActiva} />}
     </Ventana>
   );
 }
@@ -194,6 +234,7 @@ const e = StyleSheet.create({
   titulo: { fontSize: 18, fontWeight: '800', color: C.texto },
   suave: { fontSize: 13, color: C.suave },
   nombre: { fontSize: 15, fontWeight: '700', color: C.texto },
+  enlace: { color: C.primario },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pastilla: { minWidth: 200, padding: 12, borderRadius: radio, borderWidth: 1, borderLeftWidth: 6, borderColor: C.borde, gap: 2 },
   filaCategoria: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.borde, flexWrap: 'wrap' },
