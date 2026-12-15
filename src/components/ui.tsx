@@ -1,7 +1,7 @@
 // Piezas de interfaz pensadas para el tacto (botones de al menos 48 px)
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, ScrollViewProps, StyleProp, StyleSheet,
   Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 
@@ -64,6 +64,43 @@ function useTecladoAndroid() {
     return () => { abre.remove(); cierra.remove(); };
   }, []);
   return alto;
+}
+
+/**
+ * Pantalla con scroll que no queda tapada por el teclado: deja espacio abajo con el alto
+ * del teclado y sube el campo que se está escribiendo hasta que se vea.
+ */
+export function ScrollConTeclado({ children, contentContainerStyle, onScroll, ...props }: ScrollViewProps) {
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const desplazado = useRef(0);
+  const [alto, setAlto] = useState(0);
+
+  useEffect(() => {
+    const mostrar = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const ocultar = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const abre = Keyboard.addListener(mostrar, (ev) => {
+      setAlto(ev.endCoordinates.height);
+      const arribaDelTeclado = ev.endCoordinates.screenY;
+      // Espera a que se agregue el espacio y luego sube el campo enfocado si quedó debajo del teclado
+      setTimeout(() => {
+        const campo = TextInput.State.currentlyFocusedInput() as unknown as { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+        campo?.measureInWindow((_x, y, _w, h) => {
+          const sobra = y + h + 24 - arribaDelTeclado;
+          if (sobra > 0) ref.current?.scrollTo({ y: desplazado.current + sobra, animated: true });
+        });
+      }, 120);
+    });
+    const cierra = Keyboard.addListener(ocultar, () => setAlto(0));
+    return () => { abre.remove(); cierra.remove(); };
+  }, []);
+
+  return (
+    <ScrollView ref={ref} keyboardShouldPersistTaps="handled" scrollEventThrottle={16} {...props}
+      onScroll={(ev) => { desplazado.current = ev.nativeEvent.contentOffset.y; onScroll?.(ev); }}
+      contentContainerStyle={[contentContainerStyle, alto > 0 && { paddingBottom: alto + 24 }]}>
+      {children}
+    </ScrollView>
+  );
 }
 
 /** Ventana centrada sobre la pantalla. */

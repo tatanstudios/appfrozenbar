@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DocumentoRegistrado, type DocumentoRegistradoDatos } from '@/components/documentoRegistrado';
 import { Encabezado } from '@/components/encabezado';
 import { SelectorFecha } from '@/components/filtroFechas';
 import { ProveedorForm } from '@/components/proveedorForm';
-import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
+import { Boton, Campo, Cargando, ScrollConTeclado, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
 import { avisar } from '@/lib/aviso';
@@ -128,7 +128,7 @@ export default function NuevaCompra() {
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <Encabezado titulo="Nueva compra" subtitulo="Escribe lo que compraste, la cantidad y el precio" />
-      <ScrollView contentContainerStyle={e.contenido} keyboardShouldPersistTaps="handled">
+      <ScrollConTeclado contentContainerStyle={e.contenido}>
         <View style={e.bloque}>
           <Text style={e.etiqueta}>Proveedor</Text>
           <Pressable onPress={() => { setBusqueda(''); setBuscando('proveedor'); }} style={e.selector}>
@@ -196,7 +196,7 @@ export default function NuevaCompra() {
           </View>
           <Boton titulo="Registrar compra" variante="exito" cargando={guardando} onPress={guardar} />
         </View>
-      </ScrollView>
+      </ScrollConTeclado>
 
       <Ventana visible={!!buscando} titulo="Elegir proveedor" onCerrar={() => setBuscando(null)} ancho={560}>
         <TextInput style={e.buscar} value={busqueda} onChangeText={setBusqueda} placeholder="Buscar" placeholderTextColor={C.tenue} autoFocus />
