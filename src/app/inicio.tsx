@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Href, router, useFocusEffect } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useState } from 'react';
@@ -134,7 +135,7 @@ export default function Inicio() {
           })}
         </View>
 
-        <Text style={e.pie}>Para reportes con Excel o PDF y la auditoría, abre el sistema en el navegador de la tablet.</Text>
+        <Text style={e.pie}>Versión App {Constants.expoConfig?.version ?? '—'}</Text>
       </ScrollView>
 
       {/* Salir: si su turno sigue abierto se le recuerda cerrarlo, para no dejárselo al siguiente */}
