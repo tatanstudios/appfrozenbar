@@ -55,7 +55,7 @@ export default function Clientes() {
       <Encabezado titulo="Clientes" subtitulo="Crédito, lo que deben y sus abonos"
         derecha={puede('clientes.gestionar') ? <Boton titulo="+ Cliente" chico onPress={() => setFormulario({ cliente: null })} /> : null} />
       <View style={e.barra}>
-        <TextInput style={[e.buscar, { flex: 1 }]} value={buscar} onChangeText={setBuscar} placeholder="Buscar por nombre, DUI/NIT o teléfono" placeholderTextColor={C.tenue} />
+        <TextInput style={[e.buscar, { flexGrow: 1, flexBasis: 240 }]} value={buscar} onChangeText={setBuscar} placeholder="Buscar por nombre, DUI/NIT o teléfono" placeholderTextColor={C.tenue} />
         <Pressable onPress={() => setConSaldo((v) => !v)} style={[e.chip, conSaldo && e.chipActivo]}>
           <Text style={[e.chipTexto, conSaldo && { color: '#fff' }]}>{conSaldo ? '✓ ' : ''}Solo los que deben</Text>
         </Pressable>
@@ -207,7 +207,7 @@ function FormAbono({ cliente, onCerrar, onListo }: { cliente: op.Cliente; onCerr
 
 const e = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: C.fondo },
-  barra: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, paddingBottom: 0, maxWidth: 900, width: '100%', alignSelf: 'center' },
+  barra: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 12, paddingBottom: 0, maxWidth: 900, width: '100%', alignSelf: 'center' },
   buscar: { height: 48, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radio, paddingHorizontal: 14, fontSize: 16, backgroundColor: '#fff', color: C.texto },
   error: { color: C.peligro, padding: 16 },
   lista: { padding: 12, gap: 8, maxWidth: 900, width: '100%', alignSelf: 'center' },

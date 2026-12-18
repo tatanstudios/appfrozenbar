@@ -33,10 +33,12 @@ export default function Produccion() {
   return (
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <Encabezado titulo="Producción" subtitulo={fechaCorta(hoy())} />
-      <View style={e.pestanas}>
-        {verProd && <PestanaBoton activa={pestana === 'produccion'} texto="Producción" onPress={() => setPestana('produccion')} />}
-        {verMermas && <PestanaBoton activa={pestana === 'mermas'} texto="Mermas y cierre" onPress={() => setPestana('mermas')} />}
-        {verProd && <PestanaBoton activa={pestana === 'resumen'} texto="Resumen" onPress={() => setPestana('resumen')} />}
+      <View style={e.barraPestanas}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={e.pestanas}>
+          {verProd && <PestanaBoton activa={pestana === 'produccion'} texto="Producción" onPress={() => setPestana('produccion')} />}
+          {verMermas && <PestanaBoton activa={pestana === 'mermas'} texto="Mermas y cierre" onPress={() => setPestana('mermas')} />}
+          {verProd && <PestanaBoton activa={pestana === 'resumen'} texto="Resumen" onPress={() => setPestana('resumen')} />}
+        </ScrollView>
       </View>
       {pestana === 'produccion' ? <Producir recetaInicial={receta ? Number(receta) : null} />
         : pestana === 'mermas' ? <Mermas /> : <Resumen />}
@@ -622,8 +624,10 @@ function Resumen() {
 const e = StyleSheet.create({
   anular: { color: C.peligro, fontWeight: '700', fontSize: 14 },
   pantalla: { flex: 1, backgroundColor: C.fondo },
-  pestanas: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: C.borde },
-  pestana: { flex: 1, height: 50, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
+  barraPestanas: { backgroundColor: '#fff', borderBottomWidth: 1, borderColor: C.borde },
+  // Llenan el ancho en tablet; en teléfono se deslizan a los lados
+  pestanas: { flexDirection: 'row', flexGrow: 1 },
+  pestana: { flexGrow: 1, height: 50, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
   pestanaActiva: { borderColor: C.primario },
   pestanaTexto: { fontSize: 15, fontWeight: '700', color: C.suave },
   contenido: { padding: 16, gap: 14, maxWidth: 900, width: '100%', alignSelf: 'center' },

@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BotonBloquear, VentanaMiPin } from '@/components/bloqueo';
+import { ANCHO_TELEFONO } from '@/components/encabezado';
 import { Boton, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { guardarOcultasAdmin, leerOcultasAdmin, ocultoAlAdmin, ordenarModulos } from '@/lib/menu';
@@ -83,6 +84,16 @@ export default function Inicio() {
     router.replace('/login');
   };
 
+  const telefono = width < ANCHO_TELEFONO;
+  const botonesCabecera = (
+    <>
+      {puede('manuales.ver') && <Boton titulo="Manuales" variante="contorno" chico onPress={() => router.push('/manuales' as Href)} />}
+      <Boton titulo={usuario?.tiene_pin ? 'Mi PIN' : 'Crear PIN'} variante="contorno" chico onPress={() => setMiPin(true)} />
+      <BotonBloquear />
+      <Boton titulo="Salir" variante="neutro" chico onPress={() => setSaliendo(true)} />
+    </>
+  );
+
   return (
     <SafeAreaView style={e.pantalla}>
       <ScrollView contentContainerStyle={e.contenido}>
@@ -92,11 +103,14 @@ export default function Inicio() {
             <Text style={e.hola}>Hola, {usuario?.nombre}</Text>
             {turno ? <Text style={e.suave}>{turno.caja} · {turno.de ? `turno de ${turno.de}` : 'sin turno abierto'}</Text> : null}
           </View>
-          {puede('manuales.ver') && <Boton titulo="Manuales" variante="contorno" chico onPress={() => router.push('/manuales' as Href)} />}
-          <Boton titulo={usuario?.tiene_pin ? 'Mi PIN' : 'Crear PIN'} variante="contorno" chico onPress={() => setMiPin(true)} />
-          <BotonBloquear />
-          <Boton titulo="Salir" variante="neutro" chico onPress={() => setSaliendo(true)} />
+          {!telefono && botonesCabecera}
         </View>
+        {/* Teléfono: los botones bajan a una fila que se desliza a los lados */}
+        {telefono && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={e.botonesTelefono}>
+            {botonesCabecera}
+          </ScrollView>
+        )}
 
         {sinTurno && (
           <View style={e.aviso}>
@@ -166,6 +180,7 @@ const e = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: C.fondo },
   contenido: { padding: 20, gap: 18, maxWidth: 1100, width: '100%', alignSelf: 'center' },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  botonesTelefono: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   marca: { fontSize: 14, fontWeight: '700', color: C.marca },
   hola: { fontSize: 26, fontWeight: '800', color: C.texto },
   suave: { fontSize: 14, color: C.suave },
