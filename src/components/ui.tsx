@@ -46,10 +46,33 @@ export function Boton({ titulo, onPress, variante = 'primario', deshabilitado, c
 }
 
 export function Campo({ etiqueta, ...props }: TextInputProps & { etiqueta?: string }) {
+  // Contraseñas y PIN: el ojito deja ver lo escrito
+  const [visible, setVisible] = useState(false);
+  const oculto = !!props.secureTextEntry;
   return (
     <View style={{ gap: 6 }}>
       {etiqueta && <Text style={s.etiqueta}>{etiqueta}</Text>}
-      <TextInput placeholderTextColor={C.tenue} {...props} style={[s.campo, props.style]} />
+      {oculto ? (
+        <View style={{ justifyContent: 'center' }}>
+          <TextInput placeholderTextColor={C.tenue} {...props} secureTextEntry={!visible} style={[s.campo, props.style, { paddingRight: 54 }]} />
+          <Pressable onPress={() => setVisible((v) => !v)} hitSlop={6} style={s.ojo}
+            accessibilityRole="button" accessibilityLabel={visible ? 'Ocultar' : 'Mostrar'}>
+            <Ojo tachado={!visible} />
+          </Pressable>
+        </View>
+      ) : (
+        <TextInput placeholderTextColor={C.tenue} {...props} style={[s.campo, props.style]} />
+      )}
+    </View>
+  );
+}
+
+/** Ojo dibujado con vistas (sin fuentes de iconos): tachado cuando lo escrito está oculto. */
+function Ojo({ tachado }: { tachado: boolean }) {
+  return (
+    <View style={s.ojoContorno}>
+      <View style={s.ojoPupila} />
+      {tachado && <View style={s.ojoRaya} />}
     </View>
   );
 }
@@ -163,6 +186,10 @@ export const s = StyleSheet.create({
   botonTexto: { fontSize: 16, fontWeight: '700' },
   botonTextoChico: { fontSize: 14, fontWeight: '600' },
   etiqueta: { fontSize: 14, fontWeight: '600', color: '#374151' },
+  ojo: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 50, alignItems: 'center', justifyContent: 'center' },
+  ojoContorno: { width: 24, height: 15, borderRadius: 12, borderWidth: 2, borderColor: C.suave, alignItems: 'center', justifyContent: 'center' },
+  ojoPupila: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.suave },
+  ojoRaya: { position: 'absolute', width: 28, height: 2, borderRadius: 1, backgroundColor: C.suave, transform: [{ rotate: '-35deg' }] },
   campo: { minHeight: 50, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: radio, paddingHorizontal: 14, fontSize: 16, color: C.texto, backgroundColor: '#fff' },
   velo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   ventana: { width: '100%', maxHeight: '92%', backgroundColor: '#fff', borderRadius: 18, padding: 20, gap: 14 },
