@@ -33,8 +33,8 @@ export const AYUDAS = {
   },
   maximo: {
     titulo: 'Máx. de la opción',
-    texto: 'Cuántas veces se puede pedir esa misma opción en un producto; al vender salen los botones − y +. Con 1 solo se marca o no.',
-    ejemplo: '«Porción de leche» máx. 2: pueden pedir una o dos porciones.',
+    texto: 'Cuántas veces se puede pedir esa misma opción en un producto; al vender salen los botones − y +. Es opcional: en blanco, la opción llega hasta el máximo del bloque (si el bloque no tiene máximo, se marca o no). Llénalo solo para ponerle un tope menor a una opción.',
+    ejemplo: '«Toppings» máximo 10 con las opciones en blanco: 10 de una o repartidos. Si «Nutella» tiene máx. 2, de esa solo dos.',
   },
   insumo: {
     titulo: 'Insumo que descuenta',

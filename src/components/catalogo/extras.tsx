@@ -53,7 +53,7 @@ interface OpcionForm {
 }
 interface BloqueForm { clave: string; id?: number; nombre: string; minimo: string; maximo: string; por_pieza: boolean; opciones: OpcionForm[] }
 
-const opcionVacia = (): OpcionForm => ({ nombre: '', precio: '', maximo: '1', obligatorio: false, exclusiva: false, activo: true, producto_id: null, cantidad: '', unidad_medida_id: null });
+const opcionVacia = (): OpcionForm => ({ nombre: '', precio: '', maximo: '', obligatorio: false, exclusiva: false, activo: true, producto_id: null, cantidad: '', unidad_medida_id: null });
 let siguiente = 0;
 const bloqueVacio = (): BloqueForm => ({ clave: `n${++siguiente}`, nombre: '', minimo: '', maximo: '', por_pieza: false, opciones: [opcionVacia()] });
 
@@ -62,7 +62,7 @@ const aBloques = (c: op.ConjuntoExtra | null, copia = false): BloqueForm[] => c 
   clave: `n${++siguiente}`, id: copia || g.id < 0 ? undefined : g.id, nombre: g.nombre,
   minimo: minimoDe(g) ? String(minimoDe(g)) : '', maximo: g.maximo ? String(g.maximo) : '', por_pieza: !!g.por_pieza,
   opciones: g.opciones.filter((o) => !copia || o.activo !== false).map((o) => ({
-    id: copia || !o.id || o.id < 0 ? undefined : o.id, nombre: o.nombre, precio: o.precio ? String(o.precio) : '', maximo: String(o.maximo ?? 1), producto_id: o.producto_id,
+    id: copia || !o.id || o.id < 0 ? undefined : o.id, nombre: o.nombre, precio: o.precio ? String(o.precio) : '', maximo: o.maximo_propio != null ? String(o.maximo_propio) : '', producto_id: o.producto_id,
     obligatorio: !!o.obligatorio, exclusiva: !!o.exclusiva, activo: o.activo !== false,
     cantidad: o.cantidad ? String(o.cantidad) : '', unidad_medida_id: o.unidad_medida_id,
   })),
@@ -146,7 +146,8 @@ export function FormConjunto({ producto, conjunto, datos, onCerrar, onListo }: {
       opciones: b.opciones.map((o) => ({
         id: o.id, nombre: o.nombre.trim(), precio: Number(o.precio || 0), producto_id: o.producto_id,
         obligatorio: o.obligatorio, exclusiva: o.exclusiva, activo: o.activo,
-        maximo: Math.min(20, Math.max(1, Math.floor(Number(o.maximo) || 1))),
+        // En blanco: hasta el máximo del bloque
+        maximo: o.maximo ? Math.min(20, Math.max(1, Math.floor(Number(o.maximo) || 1))) : null,
         cantidad: o.producto_id ? Number(o.cantidad) : null, unidad_medida_id: o.producto_id ? o.unidad_medida_id : null,
       })),
     }));
@@ -208,7 +209,7 @@ export function FormConjunto({ producto, conjunto, datos, onCerrar, onListo }: {
                   <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
                     <View style={{ flex: 2 }}><Campo etiqueta="Opción" value={o.nombre} onChangeText={(t) => cambiarOpcion(n, k, { nombre: t })} placeholder="Leche entera" maxLength={80} /></View>
                     <View style={{ flex: 1 }}><Campo etiqueta="Precio extra ($)" value={o.precio} onChangeText={(t) => cambiarOpcion(n, k, { precio: t.replace(/[^0-9.]/g, '') })} keyboardType="decimal-pad" placeholder="0.00" /></View>
-                    <View style={{ width: 76 }}><Campo etiqueta="Máx." value={o.maximo} onChangeText={(t) => cambiarOpcion(n, k, { maximo: t.replace(/[^0-9]/g, '').slice(0, 2) })} keyboardType="number-pad" placeholder="1" /></View>
+                    <View style={{ width: 76 }}><Campo etiqueta="Máx." value={o.maximo} onChangeText={(t) => cambiarOpcion(n, k, { maximo: t.replace(/[^0-9]/g, '').slice(0, 2) })} keyboardType="number-pad" placeholder={b.maximo || '1'} /></View>
                     <Pressable onPress={() => cambiarBloque(n, { opciones: b.opciones.filter((_, j) => j !== k) })} hitSlop={8} style={{ paddingBottom: 14 }}>
                       <Text style={{ color: C.peligro, fontWeight: '700' }}>Quitar</Text>
                     </Pressable>

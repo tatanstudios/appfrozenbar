@@ -439,8 +439,10 @@ export const guardarUnidad = (datos: { nombre: string; abreviatura: string | nul
 // Extras (grupos de modificadores): Leche, Endulzante... con su precio y el insumo que descuentan
 export interface OpcionExtra {
   id?: number; nombre: string; precio: number; activo?: boolean;
-  // Cuántas veces se puede pedir en un mismo producto (Huevo extra hasta 3); 1 = se marca o no
+  // Cuántas veces se puede pedir en un mismo producto (Huevo extra hasta 3), el que vale al vender
   maximo?: number;
+  // El de la opción: null = hasta el máximo del bloque (sin tope: una vez)
+  maximo_propio?: number | null;
   obligatorio?: boolean; exclusiva?: boolean; // siempre va / «una sola» (quita las demás del grupo)
   producto_id: number | null; insumo?: string | null; cantidad: number | null; unidad_medida_id: number | null; unidad?: string | null;
 }
@@ -460,7 +462,7 @@ export const getGruposExtras = () => api.get<{
   unidades: { id: number; nombre: string; abreviatura: string | null; tipo: string }[];
 }>('/mesas/config/modificadores');
 
-type OpcionGuardar = { id?: number; nombre: string; precio: number; maximo?: number; obligatorio: boolean; exclusiva: boolean; activo: boolean; producto_id: number | null; cantidad: number | null; unidad_medida_id: number | null };
+type OpcionGuardar = { id?: number; nombre: string; precio: number; maximo?: number | null; obligatorio: boolean; exclusiva: boolean; activo: boolean; producto_id: number | null; cantidad: number | null; unidad_medida_id: number | null };
 // minimo/maximo: unidades en total del bloque, contando repeticiones (0 = opcional; null = sin tope)
 // por_pieza: cada opción elegida es una pieza del producto (Sodas: 2 Uva = 2 sodas), no un extra
 export type BloqueGuardar = { id?: number; nombre: string; minimo: number; maximo: number | null; por_pieza: boolean; opciones: OpcionGuardar[] };
