@@ -82,7 +82,10 @@ export function NegocioCajas() {
     if (!negocio) return;
     setGuardando(true);
     try {
-      const r = await op.guardarNegocio({ ...negocio, descuento_max_sin_autorizacion: Number(negocio.descuento_max_sin_autorizacion || 0) });
+      const r = await op.guardarNegocio({
+        ...negocio, descuento_max_sin_autorizacion: Number(negocio.descuento_max_sin_autorizacion || 0),
+        fondo_caja: negocio.fondo_caja === '' || negocio.fondo_caja == null ? undefined : Number(negocio.fondo_caja),
+      });
       avisar(r.message);
       cargar();
     } catch (err) {
@@ -120,6 +123,9 @@ export function NegocioCajas() {
           <Campo etiqueta="Descuento máximo sin autorización (%)" value={String(negocio.descuento_max_sin_autorizacion ?? '')} keyboardType="decimal-pad"
             onChangeText={(t) => cambiar({ descuento_max_sin_autorizacion: t.replace(/[^0-9.]/g, '') })} placeholder="10" />
           <Text style={e.suave}>Arriba de ese porcentaje se pide el PIN de un encargado.</Text>
+          <Campo etiqueta="Fondo de caja ($)" value={String(negocio.fondo_caja ?? '')} keyboardType="decimal-pad"
+            onChangeText={(t) => cambiar({ fondo_caja: t.replace(',', '.').replace(/[^0-9.]/g, '') })} placeholder="90.00" />
+          <Text style={e.suave}>Con «Nivelar fondo» (en caja y al cerrar) la caja queda con este monto y se saca lo que sobra.</Text>
           <Interruptor titulo="Cierre ciego" detalle="Quien cierra el turno cuenta sin ver cuánto debería haber; el resultado se ve al final"
             valor={!!negocio.cierre_ciego} onCambiar={(v) => cambiar({ cierre_ciego: v })} ayuda={AYUDA_CIERRE_CIEGO} />
           <Interruptor titulo="Avisar si no alcanza el cambio" detalle="Al cobrar en efectivo, avisa cuando el cambio es mayor que lo que hay en la gaveta"

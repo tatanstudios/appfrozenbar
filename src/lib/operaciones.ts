@@ -140,11 +140,17 @@ export const getTurnoDetalle = (turnoId: number) =>
 export const registrarMovimiento = (turnoId: number, datos: { uuid: string; tipo: 'ingreso' | 'egreso'; monto: number; concepto: string }) =>
   api.post<{ message: string }>(`/caja/turnos/${turnoId}/movimientos`, datos);
 
+// Nivelar el fondo: cuánto sacar para dejar la caja con el fondo de Datos del negocio ($90 por defecto)
+export interface Nivelacion { fondo: number; efectivo: number; sacar: number }
+export const verNivelacion = (turnoId: number) => api.get<Nivelacion>(`/caja/turnos/${turnoId}/nivelar`);
+export const nivelarFondo = (turnoId: number, uuid: string) =>
+  api.post<Nivelacion & { message: string }>(`/caja/turnos/${turnoId}/nivelar`, { uuid });
+
 export const anularMovimiento = (id: number, motivo: string) =>
   api.post<{ message: string }>(`/caja/movimientos/${id}/anular`, { motivo });
 
 export const cerrarTurno = (turnoId: number, datos: { efectivo_contado: number; observaciones?: string }) =>
-  api.post<TurnoDetalle & { message: string }>(`/caja/turnos/${turnoId}/cerrar`, datos);
+  api.post<TurnoDetalle & { message: string; correo_enviado?: boolean }>(`/caja/turnos/${turnoId}/cerrar`, datos);
 
 export const imprimirCierre = (turnoId: number, cajaId: number) =>
   api.post<{ impreso: boolean; message: string }>(`/impresion/turnos/${turnoId}`, { caja_id: cajaId });
@@ -548,6 +554,7 @@ export interface Negocio {
   nit: string | null; nrc: string | null; actividad_economica: string | null; tipo_establecimiento: string | null;
   moneda: string; simbolo_moneda: string; permitir_stock_negativo: boolean; descuento_max_sin_autorizacion: number | string;
   cierre_ciego: boolean; aviso_cambio?: boolean; ticket_por_comprar?: boolean; mensaje_ticket: string | null;
+  fondo_caja?: number | string; // fondo con el que queda la caja al nivelar ($90 por defecto)
   orden_menu?: string[] | null; // orden de los botones del menú de inicio (null = de fábrica)
   ocultar_admin?: string[] | null; // lo que el administrador no quiere ver en la tablet
 }
@@ -558,6 +565,13 @@ export const getTicketCierre = () =>
   api.get<{ data: Record<string, boolean>; secciones: Record<string, string> }>('/configuracion/ticket-cierre');
 export const guardarTicketCierre = (datos: Record<string, boolean>) =>
   api.put<{ message: string; data: Record<string, boolean> }>('/configuracion/ticket-cierre', datos);
+// Cierre por correo: correos, secciones (independientes del ticket impreso) y si se envía (admin y mesero)
+export interface CorreoCierre { activo: boolean; correos: string[]; data: Record<string, boolean> }
+export const getCorreoCierre = () =>
+  api.get<CorreoCierre & { secciones: Record<string, string> }>('/configuracion/correo-cierre');
+export const guardarCorreoCierre = (datos: { activo?: boolean; correos?: string[]; secciones?: Record<string, boolean> }) =>
+  api.put<CorreoCierre & { message: string }>('/configuracion/correo-cierre', datos);
+export const probarCorreoCierre = () => api.post<{ message: string }>('/configuracion/correo-cierre/prueba');
 export const guardarOrdenMenu = (orden: string[]) =>
   api.put<{ message: string; orden_menu: string[] | null }>('/configuracion/orden-menu', { orden });
 

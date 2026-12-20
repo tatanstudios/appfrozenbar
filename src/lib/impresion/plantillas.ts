@@ -84,6 +84,8 @@ export function ticket(venta: VentaEnCola, c: ConfiguracionImpresion, impresora:
     doc.linea(`Subtotal: $ ${numero(r.subtotal ?? r.total)}`).linea(`Descuento: -$ ${numero(r.descuento ?? 0)}`);
   }
   doc.negrita().linea(`Total: $ ${numero(r.total)}`).normal();
+  // Lo cobrado con cada forma de pago usada (Efectivo, Tarjeta, Transferencia...)
+  (r.cobrado ?? []).forEach(([metodo, monto]) => doc.linea(`${metodo}: $ ${numero(monto)}`));
 
   doc.alinear('izquierda')
     .parrafo(`Condición de la operación: ${r.condicion ?? 'Efectivo'}`);

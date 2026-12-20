@@ -20,7 +20,7 @@ export const MODULOS: Modulo[] = [
   { clave: 'inventario', titulo: 'Inventario', detalle: 'Existencias, entradas, conteo físico y kárdex', ruta: '/inventario', color: C.libre, permisos: ['inventario.ver'], sinTurno: true },
   { clave: 'produccion', titulo: 'Producción', detalle: 'Lo preparado, las mermas y el resumen', ruta: '/produccion', color: '#B45309', permisos: ['produccion.registrar', 'produccion.ver', 'mermas.registrar'] },
   { clave: 'catalogo', titulo: 'Catálogo', detalle: 'Productos, recetas, extras y categorías', ruta: '/catalogo' as Href, color: '#4338CA', permisos: ['productos.gestionar', 'productos.ver', 'recetas.gestionar', 'mesas.configurar', 'catalogos.gestionar'], sinTurno: true },
-  { clave: 'ajustes', titulo: 'Ajustes', detalle: 'Mesas y cocina, negocio, impresoras, usuarios y permisos', ruta: '/ajustes' as Href, color: '#4B5563', permisos: ['mesas.configurar', 'configuracion.gestionar', 'impresoras.gestionar', 'impresoras.errores', 'usuarios.gestionar', 'roles.gestionar'], sinTurno: true },
+  { clave: 'ajustes', titulo: 'Ajustes', detalle: 'Mesas y cocina, negocio, impresoras, usuarios y permisos', ruta: '/ajustes' as Href, color: '#4B5563', permisos: ['mesas.configurar', 'configuracion.gestionar', 'caja.correo_cierre', 'impresoras.gestionar', 'impresoras.errores', 'usuarios.gestionar', 'roles.gestionar'], sinTurno: true },
   { clave: 'resumen', titulo: 'Resumen del día', detalle: 'Ventas, lo más vendido y alertas', ruta: '/resumen', color: '#0F766E', permisos: ['dashboard.ver', 'reportes.ver'], sinTurno: true },
 ];
 

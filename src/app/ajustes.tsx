@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CorreoCierre } from '@/components/ajustes/correoCierre';
 import { ErroresImpresion, Impresoras } from '@/components/ajustes/impresoras';
 import { MesasCocina } from '@/components/ajustes/mesas';
 import { NegocioCajas } from '@/components/ajustes/negocio';
@@ -14,7 +15,7 @@ import { guardarOcultasAdmin, leerOcultasAdmin, ocultoAlAdmin } from '@/lib/menu
 import { getNegocio } from '@/lib/operaciones';
 import { useSesion } from '@/lib/sesion';
 
-type Seccion = 'mesas' | 'negocio' | 'menu' | 'cierre' | 'impresoras' | 'errores' | 'usuarios' | 'roles' | 'manuales';
+type Seccion = 'mesas' | 'negocio' | 'menu' | 'cierre' | 'correo' | 'impresoras' | 'errores' | 'usuarios' | 'roles' | 'manuales';
 
 // Configuración del sistema desde la tablet. Cada sección aparece solo con su permiso
 const SECCIONES: { id: Seccion; texto: string; permiso: string; salvo?: string }[] = [
@@ -24,6 +25,8 @@ const SECCIONES: { id: Seccion; texto: string; permiso: string; salvo?: string }
   { id: 'menu', texto: 'Orden del menú', permiso: 'configuracion.gestionar' },
   // Qué imprime el ticket de cierre (incluida la lista «Por comprar»): quien gestiona la configuración (el administrador)
   { id: 'cierre', texto: 'Ticket de cierre', permiso: 'configuracion.gestionar' },
+  // A qué correos se envía el cierre y qué lleva: el administrador y el mesero
+  { id: 'correo', texto: 'Cierre por correo', permiso: 'caja.correo_cierre' },
   { id: 'impresoras', texto: 'Impresoras', permiso: 'impresoras.gestionar' },
   // Solo reintentar lo que no salió (el mesero). Quien configura impresoras ya lo ve dentro de «Impresoras»
   { id: 'errores', texto: 'Impresiones con error', permiso: 'impresoras.errores', salvo: 'impresoras.gestionar' },
@@ -63,6 +66,7 @@ export default function Ajustes() {
         {seccion === 'negocio' && puede('configuracion.gestionar') && <NegocioCajas />}
         {seccion === 'menu' && puede('configuracion.gestionar') && <OrdenMenu />}
         {seccion === 'cierre' && puede('configuracion.gestionar') && <TicketCierre />}
+        {seccion === 'correo' && puede('caja.correo_cierre') && <CorreoCierre />}
         {seccion === 'impresoras' && puede('impresoras.gestionar') && <Impresoras />}
         {seccion === 'errores' && puede('impresoras.errores') && <ErroresImpresion />}
         {seccion === 'usuarios' && puede('usuarios.gestionar') && <Usuarios />}

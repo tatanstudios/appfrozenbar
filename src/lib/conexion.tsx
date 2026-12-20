@@ -28,6 +28,7 @@ export interface ResumenOffline {
   lineas: { producto_id?: number; nombre: string; extras: string[]; cantidad: number; precio: number; unidad?: string | null }[];
   // Para imprimir el ticket en la tablet (ventas guardadas antes de esto no los tienen)
   subtotal?: number; descuento?: number; cliente?: string | null; condicion?: string; referencias?: string[]; efectivo?: boolean;
+  cobrado?: [string, number][]; // monto aplicado (sin el cambio) por forma de pago
 }
 
 export interface VentaEnCola {

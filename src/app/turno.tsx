@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CorreoCierreInterruptor } from '@/components/correoCierreInterruptor';
 import { Encabezado } from '@/components/encabezado';
 import { VentanaMotivo } from '@/components/motivo';
+import { VentanaNivelarFondo } from '@/components/nivelarFondo';
 import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
@@ -41,6 +43,8 @@ export default function Turno() {
   const [anulando, setAnulando] = useState<op.MovimientoCaja | null>(null);
   const [motivo, setMotivo] = useState('');
   const [cerrando, setCerrando] = useState(false);
+  // Nivelar fondo; desde el cierre, al terminar se regresa a la ventana de cierre
+  const [nivelando, setNivelando] = useState<'caja' | 'cierre' | null>(null);
   const [contadoTexto, setContadoTexto] = useState('');
   const [obs, setObs] = useState('');
 
@@ -142,7 +146,7 @@ export default function Turno() {
       await imprimirCorte(res.turno.id, false);
       // Cerrado el turno se bloquea la tablet: el siguiente turno lo abre quien entre con su PIN (otro o el mismo)
       const d = res.turno.diferencia ?? 0;
-      const cuadre = Math.abs(d) < 0.005 ? 'La caja cuadra' : d < 0 ? `Faltan ${dinero(Math.abs(d))}` : `Sobran ${dinero(d)}`;
+      const cuadre = (Math.abs(d) < 0.005 ? 'La caja cuadra' : d < 0 ? `Faltan ${dinero(Math.abs(d))}` : `Sobran ${dinero(d)}`) + (res.correo_enviado ? '. El cierre se está enviando por correo' : '');
       if (ajeno) {
         // Cerró el turno que otro dejó abierto: sigue en su sesión para abrir el suyo
         avisar('Turno cerrado', `${cuadre}. Ahora abre tu turno para empezar a vender.`);
@@ -197,6 +201,8 @@ export default function Turno() {
               <Tarjeta ancho={anchoTarjeta} titulo="Efectivo en caja" valor={r?.efectivo_esperado == null ? '—' : dinero(r.efectivo_esperado)} color={C.exito} />
             </View>
 
+            {puede('caja.correo_cierre') && <CorreoCierreInterruptor />}
+
             <View style={e.acciones}>
               {!ajeno && puede('caja.movimientos') && <Boton estilo={e.accion} titulo="+ Ingreso" variante="exito" onPress={() => setMovimiento('ingreso')} />}
               {!ajeno && puede('caja.movimientos') && <Boton estilo={e.accion} titulo="− Egreso" variante="peligro" onPress={() => setMovimiento('egreso')} />}
@@ -204,6 +210,7 @@ export default function Turno() {
               {!ajeno && !usuario?.roles.includes('admin') && puede('gastos.registrar') && <Boton estilo={e.accion} titulo="Gasto" variante="contorno" onPress={() => router.push('/gastos?nuevo=1')} />}
               {(puede('caja.movimientos') || puede('pos.vender')) && <Boton estilo={e.accion} titulo="Abrir cajón" variante="contorno" onPress={() => setAbriendoCajon(true)} />}
               {(puede('caja.arqueo') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Corte X" variante="contorno" onPress={() => imprimirCorte(turno.id)} />}
+              {(puede('caja.movimientos') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Nivelar fondo" variante="contorno" onPress={() => setNivelando('caja')} />}
               {puede('caja.cerrar') && <Boton estilo={e.accion} titulo="Cerrar turno" onPress={pedirCierre} />}
             </View>
 
@@ -290,9 +297,13 @@ export default function Turno() {
             </Text>
           </View>
         )}
+        <Boton titulo="Nivelar fondo" variante="contorno" onPress={() => { setCerrando(false); setNivelando('cierre'); }} />
         <Campo etiqueta="Observaciones (opcional)" value={obs} onChangeText={setObs} />
         <Text style={e.suave}>Lo cierra {usuario?.nombre}.</Text>
       </Ventana>
+
+      <VentanaNivelarFondo turnoId={nivelando && turno ? turno.id : null} onNivelado={cargar}
+        onCerrar={() => { if (nivelando === 'cierre') setCerrando(true); setNivelando(null); }} />
     </SafeAreaView>
   );
 }

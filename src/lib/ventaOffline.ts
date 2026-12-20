@@ -57,6 +57,17 @@ export const construirVentaOffline = async (d: Datos): Promise<VentaEnCola> => {
   const referencias = d.pagos.filter((p) => p.referencia)
     .map((p) => `${d.metodos.find((m) => m.id === p.metodo_pago_id)?.nombre ?? 'Pago'} ref. ${p.referencia}`);
 
+  // Lo cobrado con cada forma de pago: lo que no es efectivo tal cual, el efectivo sin el cambio
+  const porMetodo = new Map<string, number>();
+  for (const p of d.pagos) {
+    const nombre = d.metodos.find((m) => m.id === p.metodo_pago_id)?.nombre ?? 'Pago';
+    porMetodo.set(nombre, (porMetodo.get(nombre) ?? 0) + p.monto);
+  }
+  const efectivoAplicado = redondear(recibido - cambio);
+  const nombreEfectivo = d.metodos.find((m) => m.afecta_efectivo && d.pagos.some((p) => p.metodo_pago_id === m.id))?.nombre;
+  if (nombreEfectivo) porMetodo.set(nombreEfectivo, efectivoAplicado);
+  const cobrado = [...porMetodo].map(([m, v]): [string, number] => [m, redondear(v)]).filter(([, v]) => v > 0);
+
   const dos = (n: number) => String(n).padStart(2, '0');
   const fecha = `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())} ${dos(ahora.getHours())}:${dos(ahora.getMinutes())}`;
 
@@ -85,7 +96,7 @@ export const construirVentaOffline = async (d: Datos): Promise<VentaEnCola> => {
     },
     resumen: {
       numero, fecha, total, cambio, usuario: d.usuario,
-      subtotal, descuento: redondear(subtotal - total), cliente: d.clienteNombre, condicion, referencias, efectivo: recibido > 0,
+      subtotal, descuento: redondear(subtotal - total), cliente: d.clienteNombre, condicion, referencias, cobrado, efectivo: recibido > 0,
       lineas: d.lineas.map((l) => ({
         producto_id: l.producto_id, nombre: l.nombre, unidad: l.unidad, cantidad: l.cantidad, precio: l.precio,
         extras: [...l.extras, ...l.textoAjustes, ...(l.notas ? [l.notas] : [])],
