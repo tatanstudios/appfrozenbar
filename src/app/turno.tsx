@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CorreoCierreInterruptor } from '@/components/correoCierreInterruptor';
 import { Encabezado } from '@/components/encabezado';
 import { ImprimirCierreInterruptor } from '@/components/imprimirCierreInterruptor';
-import { VentanaNivelarFondo } from '@/components/nivelarFondo';
 import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
@@ -43,7 +42,6 @@ export default function Turno() {
   const [anulando, setAnulando] = useState<op.MovimientoCaja | null>(null);
   const [motivo, setMotivo] = useState('');
   const [cerrando, setCerrando] = useState(false);
-  const [nivelando, setNivelando] = useState(false);
   const [contadoTexto, setContadoTexto] = useState('');
   const [obs, setObs] = useState('');
 
@@ -162,7 +160,11 @@ export default function Turno() {
       if (res.imprimir_cierre !== false) await imprimirCorte(res.turno.id, false);
       // Cerrado el turno se bloquea la tablet: el siguiente turno lo abre quien entre con su PIN (otro o el mismo)
       const d = res.turno.diferencia ?? 0;
-      const cuadre = (Math.abs(d) < 0.005 ? 'La caja cuadra' : d < 0 ? `Faltan ${dinero(Math.abs(d))}` : `Sobran ${dinero(d)}`) + (res.correo_enviado ? '. El cierre se está enviando por correo' : '');
+      const ret = res.resumen.retiro;
+      const retiro = !ret ? '' : ret.faltante > 0
+        ? `. No hay que retirar: faltan ${dinero(ret.faltante)} para el fondo de ${dinero(ret.fondo)}`
+        : `. Retira ${dinero(ret.retirar)} de la caja y deja ${dinero(ret.fondo)} de fondo`;
+      const cuadre = (Math.abs(d) < 0.005 ? 'La caja cuadra' : d < 0 ? `Faltan ${dinero(Math.abs(d))}` : `Sobran ${dinero(d)}`) + retiro + (res.correo_enviado ? '. El cierre se está enviando por correo' : '');
       if (ajeno) {
         // Cerró el turno que otro dejó abierto: sigue en su sesión para abrir el suyo
         avisar('Turno cerrado', `${cuadre}. Ahora abre tu turno para empezar a vender.`);
@@ -229,16 +231,15 @@ export default function Turno() {
               {!ajeno && !usuario?.roles.includes('admin') && puede('gastos.registrar') && <Boton estilo={e.accion} titulo="Gasto" variante="contorno" onPress={() => router.push('/gastos?nuevo=1')} />}
               {(puede('caja.movimientos') || puede('pos.vender')) && <Boton estilo={e.accion} titulo="Abrir cajón" variante="contorno" cargando={abriendoCajon} onPress={abrirElCajon} />}
               {(puede('caja.arqueo') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Corte X" variante="contorno" onPress={() => imprimirCorte(turno.id)} />}
-              {(puede('caja.movimientos') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Nivelar fondo" variante="contorno" onPress={() => setNivelando(true)} />}
               {puede('caja.cerrar') && <Boton estilo={e.accion} titulo="Cerrar turno" onPress={pedirCierre} />}
             </View>
 
             {r && (
               <View style={[e.columnas, width >= 900 && { flexDirection: 'row' }]}>
                 <View style={[e.bloque, { flex: 1 }]}>
-                  <Text style={e.subtitulo}>Por forma de pago</Text>
+                  <Text style={e.subtitulo}>Ventas por forma de pago</Text>
                   {r.por_metodo.map((m) => (
-                    <View key={m.metodo_pago_id} style={e.linea}><Text style={e.texto}>{m.nombre}</Text><Text style={e.texto}>{dinero(m.neto)}</Text></View>
+                    <View key={m.metodo_pago_id} style={e.linea}><Text style={e.texto}>{m.nombre}</Text><Text style={e.texto}>{dinero(m.ventas)}</Text></View>
                   ))}
                   <Text style={[e.subtitulo, { marginTop: 8 }]}>Ventas por empleado</Text>
                   {r.ventas_por_usuario.length === 0 && <Text style={e.suave}>Sin ventas todavía</Text>}
@@ -291,7 +292,7 @@ export default function Turno() {
         <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} />
       </Ventana>
 
-      <Ventana visible={cerrando} titulo="Cerrar turno" subtitulo="Cuenta la gaveta y escribe el total (incluye el fondo inicial). El dinero se queda en la caja: es el fondo del siguiente turno." onCerrar={() => setCerrando(false)} ancho={520} cerrarAfuera={false}
+      <Ventana visible={cerrando} titulo="Cerrar turno" subtitulo="Cuenta la gaveta y escribe el total (incluye el fondo inicial). Abajo sale cuánto retirar: en la caja solo se queda el fondo." onCerrar={() => setCerrando(false)} ancho={520} cerrarAfuera={false}
         pie={<Boton estilo={{ flex: 1 }} titulo={contadoTexto === '' ? 'Escribe el efectivo contado' : `Cerrar con ${dinero(contado)}`}
           cargando={ocupado} deshabilitado={contadoTexto === ''} onPress={cerrar} />}>
         <Campo etiqueta="Efectivo contado ($)" value={contadoTexto} onChangeText={(v) => setContadoTexto(v.replace(',', '.').replace(/[^0-9.]/g, ''))}
@@ -304,11 +305,20 @@ export default function Turno() {
             </Text>
           </View>
         )}
+        {datos.fondo_caja != null && contadoTexto !== '' && (
+          <View style={e.retiro}>
+            <Text style={e.retiroTexto}>Retirar de caja</Text>
+            <Text style={e.retiroMonto}>{dinero(Math.max(contado - datos.fondo_caja, 0))}</Text>
+            <Text style={e.retiroTexto}>
+              {contado < datos.fondo_caja
+                ? `Faltan ${dinero(datos.fondo_caja - contado)} para el fondo de ${dinero(datos.fondo_caja)}`
+                : `Quedan ${dinero(datos.fondo_caja)} de fondo para el siguiente turno`}
+            </Text>
+          </View>
+        )}
         <Campo etiqueta="Observaciones (opcional)" value={obs} onChangeText={setObs} />
         <Text style={e.suave}>Lo cierra {usuario?.nombre}.</Text>
       </Ventana>
-
-      <VentanaNivelarFondo turnoId={nivelando && turno ? turno.id : null} onNivelado={cargar} onCerrar={() => setNivelando(false)} />
     </SafeAreaView>
   );
 }
@@ -328,6 +338,9 @@ const e = StyleSheet.create({
   tarjetaValor: { fontSize: 22, fontWeight: '800' },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   accion: { flexGrow: 1, minWidth: 140 },
+  retiro: { alignItems: 'center', gap: 2, padding: 12, borderRadius: radio, backgroundColor: '#FEF3C7' },
+  retiroTexto: { fontSize: 14, color: '#78350F' },
+  retiroMonto: { fontSize: 34, fontWeight: '800', color: '#78350F' },
   columnas: { gap: 14 },
   bloque: { backgroundColor: '#fff', borderRadius: radio, borderWidth: 1, borderColor: C.borde, padding: 14, gap: 8 },
   linea: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },

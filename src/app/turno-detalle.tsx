@@ -136,10 +136,10 @@ export default function TurnoDetallePantalla() {
 
             <View style={[e.columnas, width >= 900 && { flexDirection: 'row' }]}>
               <View style={[e.bloque, { flex: 1 }]}>
-                <Text style={e.subtitulo}>Por forma de pago</Text>
+                <Text style={e.subtitulo}>Ventas por forma de pago</Text>
                 {r.por_metodo.length === 0 && <Text style={e.suave}>Sin movimientos</Text>}
                 {r.por_metodo.map((m) => (
-                  <View key={m.metodo_pago_id} style={e.fila}><Text style={[e.texto, { flex: 1 }]}>{m.nombre}</Text><Text style={[e.texto, e.negrita]}>{dinero(m.neto)}</Text></View>
+                  <View key={m.metodo_pago_id} style={e.fila}><Text style={[e.texto, { flex: 1 }]}>{m.nombre}</Text><Text style={[e.texto, e.negrita]}>{dinero(m.ventas)}</Text></View>
                 ))}
                 <Text style={[e.subtitulo, { marginTop: 8 }]}>Ventas por empleado</Text>
                 {r.ventas_por_usuario.length === 0 && <Text style={e.suave}>Sin ventas todavía</Text>}

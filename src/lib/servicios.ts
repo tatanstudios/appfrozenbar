@@ -34,15 +34,15 @@ export const getTurnoActual = (cajaId: number) =>
     turno_ajeno?: boolean; // turno de otra persona: solo se puede cerrar
     aviso_cambio?: boolean; // Datos del negocio → «Avisar si no alcanza el cambio»
     turno_anterior?: { cerro: string | null; cerrado_at: string | null; efectivo_contado: number | null } | null;
-    fondo_sugerido?: number | null; // lo que quedó en la gaveta al cerrar el turno anterior
+    fondo_sugerido?: number | null; // fondo de Datos del negocio: con él abre todo turno
     por_comprar?: { producto_id: number; producto: string; unidad: string | null; stock_actual: number; stock_minimo: number }[];
     // Con turno abierto: efectivo que debería haber (null con cierre ciego)
     resumen?: { efectivo_esperado: number | null } }>(
     `/caja/turno-actual?caja_id=${cajaId}`);
 
 // El turno queda a nombre de quien inició sesión
-export const abrirTurno = (cajaId: number, fondoInicial: number, observaciones?: string) =>
-  api.post<{ message: string }>('/caja/turnos/abrir', { caja_id: cajaId, fondo_inicial: fondoInicial, observaciones });
+export const abrirTurno = (cajaId: number, observaciones?: string) =>
+  api.post<{ message: string }>('/caja/turnos/abrir', { caja_id: cajaId, observaciones });
 
 // ── Mesas ─────────────────────────────────────────────────────
 export const getMapa = async () => (await api.get<{ terminales: TerminalMapa[] }>('/mesas/mapa')).terminales;

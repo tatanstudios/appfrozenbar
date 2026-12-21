@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Boton, Campo, Cargando } from '@/components/ui';
+import { Boton, Cargando } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
 import { mensajeError } from '@/lib/api';
 import { avisar } from '@/lib/aviso';
@@ -19,21 +19,13 @@ export default function CajaPantalla() {
   const { cajaId, cajaAsignada, fijarCaja, puede, usuario } = useSesion();
   const [cajas, setCajas] = useState<Caja[] | null>(null);
   const [turno, setTurno] = useState<Turno | null>(null);
-  const [fondo, setFondo] = useState('');
   const [abriendo, setAbriendo] = useState(false);
-
-  // El efectivo no se retira al cerrar: lo que quedó es el fondo del nuevo turno
-  const mostrarTurno = (t: Turno | null) => {
-    setTurno(t);
-    setFondo(t && !t.turno && t.fondo_sugerido != null ? String(t.fondo_sugerido) : '');
-  };
-  const quedo = turno && !turno.turno ? turno.fondo_sugerido ?? null : null;
 
   const cargar = useCallback(async () => {
     try {
       const cat = await getCatalogosCaja();
       setCajas(cat.cajas);
-      if (cajaId) mostrarTurno(await getTurnoActual(cajaId));
+      if (cajaId) setTurno(await getTurnoActual(cajaId));
     } catch (e) {
       avisar('No se pudo cargar la caja', mensajeError(e));
       setCajas([]);
@@ -44,14 +36,14 @@ export default function CajaPantalla() {
 
   const elegir = async (id: number) => {
     await fijarCaja(id);
-    mostrarTurno(await getTurnoActual(id).catch(() => null));
+    setTurno(await getTurnoActual(id).catch(() => null));
   };
 
   const abrir = async () => {
     if (!cajaId) return;
     setAbriendo(true);
     try {
-      await abrirTurno(cajaId, Number(fondo || 0));
+      await abrirTurno(cajaId);
       // Turno abierto: directo al menú, sin la pantalla de «Continuar»
       // (si el menú ya está atrás se regresa a él, que recarga el turno al enfocarse; si no, lo abre)
       router.dismissTo('/inicio');
@@ -108,11 +100,14 @@ export default function CajaPantalla() {
 
               {puede('caja.abrir') ? (
                 <>
-                  {quedo !== null && (
-                    <Text style={e.quedo}>En la caja quedaron {dinero(quedo)} del turno anterior: ese es el fondo con el que abre este turno.</Text>
+                  {/* Siempre el fondo de Ajustes: no se escribe */}
+                  {turno.fondo_sugerido != null && (
+                    <View style={e.fondo}>
+                      <Text style={e.fondoTexto}>El turno abre con un fondo de</Text>
+                      <Text style={e.fondoMonto}>{dinero(turno.fondo_sugerido)}</Text>
+                      <Text style={e.fondoTexto}>Revisa que ese monto esté en la caja.</Text>
+                    </View>
                   )}
-                  <Campo etiqueta="Fondo inicial ($)" value={fondo} onChangeText={(v) => setFondo(v.replace(',', '.').replace(/[^0-9.]/g, ''))}
-                    keyboardType="decimal-pad" placeholder="0.00" />
                   <Text style={e.suave}>El turno queda a nombre de {usuario?.nombre}. Si atiende otra persona, cierra sesión y que entre con su usuario.</Text>
                   <Boton titulo={`Abrir turno de ${usuario?.nombre ?? ''}`} variante="exito" onPress={abrir} cargando={abriendo} />
                 </>
@@ -136,7 +131,9 @@ const e = StyleSheet.create({
   subtitulo: { fontSize: 18, fontWeight: '700', color: C.texto },
   suave: { color: C.suave, fontSize: 14 },
   ok: { color: C.exito, fontSize: 16, fontWeight: '600' },
-  quedo: { padding: 10, borderRadius: radio, backgroundColor: '#DCFCE7', color: '#166534', fontSize: 14, overflow: 'hidden' },
+  fondo: { alignItems: 'center', gap: 2, padding: 12, borderRadius: radio, backgroundColor: '#DCFCE7' },
+  fondoTexto: { color: '#166534', fontSize: 14 },
+  fondoMonto: { color: '#166534', fontSize: 30, fontWeight: '800' },
   cajas: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   caja: { flexGrow: 1, minWidth: 200, padding: 16, borderRadius: radio, borderWidth: 2, borderColor: C.borde, backgroundColor: '#fff', gap: 4 },
   cajaNombre: { fontSize: 18, fontWeight: '700', color: C.texto },

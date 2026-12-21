@@ -110,8 +110,9 @@ export interface TurnoDetalle {
     efectivo_esperado: number | null; efectivo_contado: number | null; diferencia: number | null };
   resumen: {
     fondo_inicial: number; efectivo_esperado: number | null;
+    retiro?: { fondo: number; retirar: number; faltante: number; queda: number } | null; // al cerrar: cuánto sacar para dejar el fondo
     totales: { ventas: number; devoluciones: number; ingresos: number; egresos: number };
-    por_metodo: { metodo_pago_id: number; nombre: string; neto: number }[];
+    por_metodo: { metodo_pago_id: number; nombre: string; neto: number; ventas: number }[]; // ventas: solo lo vendido
     ventas_por_usuario: { usuario_id: number; usuario: string | null; cantidad: number; total: number }[];
     por_comprar: { producto_id: number; producto: string; unidad: string | null; stock_actual: number; stock_minimo: number }[];
     consumo: { producto_id: number; producto: string; unidad: string | null; vendido: number; consumo_interno: number; costo: number }[];
@@ -122,7 +123,7 @@ export interface TurnoDetalle {
 
 
 export const getTurnoCaja = (cajaId: number) =>
-  api.get<{ caja: { id: number; nombre: string } } & Partial<TurnoDetalle> & { turno: TurnoDetalle['turno'] | null; turno_ajeno?: boolean; imprimir_cierre?: boolean }>(`/caja/turno-actual?caja_id=${cajaId}`);
+  api.get<{ caja: { id: number; nombre: string } } & Partial<TurnoDetalle> & { turno: TurnoDetalle['turno'] | null; turno_ajeno?: boolean; imprimir_cierre?: boolean; fondo_caja?: number }>(`/caja/turno-actual?caja_id=${cajaId}`);
 
 
 // Detalle completo de cualquier turno (monitor de cajas / historial): además del resumen y los
@@ -139,12 +140,6 @@ export const getTurnoDetalle = (turnoId: number) =>
 
 export const registrarMovimiento = (turnoId: number, datos: { uuid: string; tipo: 'ingreso' | 'egreso'; monto: number; concepto: string }) =>
   api.post<{ message: string }>(`/caja/turnos/${turnoId}/movimientos`, datos);
-
-// Nivelar el fondo: cuánto sacar para dejar la caja con el fondo de Datos del negocio ($90 por defecto)
-export interface Nivelacion { fondo: number; efectivo: number; sacar: number; meter: number }
-export const verNivelacion = (turnoId: number) => api.get<Nivelacion>(`/caja/turnos/${turnoId}/nivelar`);
-export const nivelarFondo = (turnoId: number, uuid: string) =>
-  api.post<Nivelacion & { message: string }>(`/caja/turnos/${turnoId}/nivelar`, { uuid });
 
 export const anularMovimiento = (id: number, motivo: string) =>
   api.post<{ message: string }>(`/caja/movimientos/${id}/anular`, { motivo });
@@ -560,7 +555,7 @@ export interface Negocio {
   nit: string | null; nrc: string | null; actividad_economica: string | null; tipo_establecimiento: string | null;
   moneda: string; simbolo_moneda: string; permitir_stock_negativo: boolean; descuento_max_sin_autorizacion: number | string;
   cierre_ciego: boolean; aviso_cambio?: boolean; ticket_por_comprar?: boolean; mensaje_ticket: string | null;
-  fondo_caja?: number | string; // fondo con el que queda la caja al nivelar ($90 por defecto)
+  fondo_caja?: number | string; // fondo con el que abre todo turno; al cerrar se retira lo demás ($90 por defecto)
   orden_menu?: string[] | null; // orden de los botones del menú de inicio (null = de fábrica)
   ocultar_admin?: string[] | null; // lo que el administrador no quiere ver en la tablet
 }

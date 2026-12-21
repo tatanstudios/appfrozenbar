@@ -125,7 +125,7 @@ export function NegocioCajas() {
           <Text style={e.suave}>Arriba de ese porcentaje se pide el PIN de un encargado.</Text>
           <Campo etiqueta="Fondo de caja ($)" value={String(negocio.fondo_caja ?? '')} keyboardType="decimal-pad"
             onChangeText={(t) => cambiar({ fondo_caja: t.replace(',', '.').replace(/[^0-9.]/g, '') })} placeholder="90.00" />
-          <Text style={e.suave}>Con «Nivelar fondo» (en caja y al cerrar) la caja queda con este monto y se saca lo que sobra.</Text>
+          <Text style={e.suave}>Todo turno abre con este monto. Al cerrar, el sistema dice cuánto retirar para dejarlo en la caja.</Text>
           <Interruptor titulo="Cierre ciego" detalle="Quien cierra el turno cuenta sin ver cuánto debería haber; el resultado se ve al final"
             valor={!!negocio.cierre_ciego} onCambiar={(v) => cambiar({ cierre_ciego: v })} ayuda={AYUDA_CIERRE_CIEGO} />
           <Interruptor titulo="Avisar si no alcanza el cambio" detalle="Al cobrar en efectivo, avisa cuando el cambio es mayor que lo que hay en la gaveta"
