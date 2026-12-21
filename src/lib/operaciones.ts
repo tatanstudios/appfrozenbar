@@ -530,6 +530,7 @@ export const getKardex = (productoId: number, filtros: { desde?: string; hasta?:
 
 // ── Historial de cierres de caja ──────────────────────────────
 export interface TurnoLista {
+  ventas_por_metodo?: { metodo_pago_id: number; nombre: string; ventas: number }[]; // solo en el historial: lo vendido con cada forma de pago
   id: number; caja: string | null; estado: 'abierto' | 'cerrado'; abierto_at: string; cerrado_at: string | null;
   usuario_apertura: string | null; usuario_cierre: string | null; fondo_inicial: number; total_ventas: number;
   total_ingresos: number; total_egresos: number; efectivo_esperado: number | null; efectivo_contado: number | null; diferencia: number | null;

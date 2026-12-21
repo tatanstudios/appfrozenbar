@@ -72,6 +72,9 @@ export default function Cierres() {
                   ? <Text style={e.suave}>Cerró {t.usuario_cierre} · {fecha(t.cerrado_at)}</Text>
                   : <Etiqueta texto="Abierto" fondo="#DCFCE7" color="#166534" />}
                 <Text style={e.suave}>Fondo {dinero(t.fondo_inicial)} · ventas {dinero(t.total_ventas)} · ingresos {dinero(t.total_ingresos)} · egresos {dinero(t.total_egresos)}</Text>
+                {(t.ventas_por_metodo?.length ?? 0) > 0 && (
+                  <Text style={e.metodos}>{t.ventas_por_metodo!.map((m) => `${m.nombre} ${dinero(m.ventas)}`).join(' · ')}</Text>
+                )}
               </View>
               <View style={{ alignItems: 'flex-end', gap: 6 }}>
                 {t.estado === 'cerrado' && (
@@ -106,4 +109,5 @@ const e = StyleSheet.create({
   tarjeta: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff', borderRadius: radio, borderWidth: 1, borderColor: C.borde, padding: 14 },
   titulo: { fontSize: 16, fontWeight: '700', color: C.texto },
   suave: { fontSize: 13, color: C.suave },
+  metodos: { fontSize: 13, fontWeight: '600', color: C.texto },
 });
