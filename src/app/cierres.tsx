@@ -13,9 +13,10 @@ import * as op from '@/lib/operaciones';
 import { useListaPaginada } from '@/lib/paginado';
 import { useSesion } from '@/lib/sesion';
 
-// Turnos cerrados con quién abrió y cerró, lo esperado, lo contado y la diferencia; se reimprime el cierre
+// Turnos cerrados con quién abrió y cerró, lo esperado, lo contado y la diferencia; se reimprime o reenvía por correo el cierre
 export default function Cierres() {
-  const { cajaId } = useSesion();
+  const { cajaId, puede } = useSesion();
+  const [enviando, setEnviando] = useState<number | null>(null);
   const [rango, setRango] = useState(() => rangoDe('7'));
   const pedir = useCallback((page: number) => op.getHistorialTurnos({ desde: rango.desde, hasta: rango.hasta, page, per_page: 50 }), [rango]);
   const { respuesta: datos, items, error, cargar, verMas, hayMas, cargandoMas } = useListaPaginada(pedir, (r) => r.turnos);
@@ -28,6 +29,17 @@ export default function Cierres() {
       avisar(r.impreso ? 'Cierre impreso' : 'No se imprimió', r.impreso ? undefined : r.message);
     } catch (err) {
       avisar('No se pudo imprimir', mensajeError(err));
+    }
+  };
+
+  const reenviar = async (t: op.TurnoLista) => {
+    setEnviando(t.id);
+    try {
+      avisar('Cierre enviado', (await op.reenviarCierre(t.id)).message);
+    } catch (err) {
+      avisar('No se pudo enviar', mensajeError(err));
+    } finally {
+      setEnviando(null);
     }
   };
 
@@ -68,6 +80,9 @@ export default function Cierres() {
                     {Math.abs(dif) < 0.005 ? <Etiqueta texto="Cuadra" fondo="#DCFCE7" color="#166534" />
                       : <Etiqueta texto={dif < 0 ? `Faltante ${dinero(-dif)}` : `Sobrante ${dinero(dif)}`} fondo={dif < 0 ? '#FEE2E2' : '#DBEAFE'} color={dif < 0 ? '#B91C1C' : '#1E40AF'} />}
                     <Boton titulo="Reimprimir" chico variante="contorno" onPress={() => reimprimir(t)} />
+                    {puede('caja.correo_cierre') && (
+                      <Boton titulo="Reenviar por correo" chico variante="contorno" cargando={enviando === t.id} deshabilitado={enviando !== null} onPress={() => reenviar(t)} />
+                    )}
                   </>
                 )}
               </View>

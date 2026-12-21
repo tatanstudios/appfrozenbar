@@ -151,6 +151,9 @@ export const cerrarTurno = (turnoId: number, datos: { efectivo_contado: number; 
 export const guardarImprimirCierre = (activo: boolean) =>
   api.put<{ message: string; activo: boolean }>('/configuracion/imprimir-cierre', { activo });
 
+// Vuelve a enviar un cierre a los correos de Ajustes › Cierre por correo
+export const reenviarCierre = (turnoId: number) => api.post<{ message: string }>(`/caja/turnos/${turnoId}/correo`, {});
+
 export const imprimirCierre = (turnoId: number, cajaId: number) =>
   api.post<{ impreso: boolean; message: string }>(`/impresion/turnos/${turnoId}`, { caja_id: cajaId });
 

@@ -11,6 +11,7 @@ export const MODULOS: Modulo[] = [
   { clave: 'venta', titulo: 'Venta rápida', detalle: 'Mostrador: cobrar sin mesa', ruta: '/venta', color: C.primario, permisos: ['pos.venta_rapida'] },
   { clave: 'comandas', titulo: 'Comandas enviadas', detalle: 'Las que enviaste en este turno: ver por mesa y reimprimir', ruta: '/comandas' as Href, color: '#DB2777', permisos: ['pos.comandas_enviadas'] },
   { clave: 'turno', titulo: 'Caja y turno', detalle: 'Ingresos, egresos, cierre y cambio de turno', ruta: '/turno', color: C.exito, permisos: ['caja.abrir', 'caja.cerrar', 'caja.movimientos'], sinTurno: true },
+  { clave: 'cierres', titulo: 'Historial de cierres', detalle: 'Reimprimir o reenviar un cierre de turno', ruta: '/cierres' as Href, color: '#0E7490', permisos: ['caja.cerrar', 'caja.historial'], sinTurno: true },
   { clave: 'monitor', titulo: 'Monitor de cajas', detalle: 'Cómo va el dinero de todas las cajas', ruta: '/monitor' as Href, color: '#047857', permisos: ['caja.historial'], sinTurno: true },
   { clave: 'ventas', titulo: 'Ventas', detalle: 'Historial, reimprimir y anular', ruta: '/ventas', color: '#7C3AED', permisos: ['pos.historial', 'pos.vender'] },
   { clave: 'clientes', titulo: 'Clientes', detalle: 'Crédito, lo que deben y abonos', ruta: '/clientes' as Href, color: '#1D4ED8', permisos: ['clientes.ver', 'clientes.gestionar', 'cuentas_cobrar.gestionar'] },
