@@ -119,7 +119,7 @@ function Contenido({ titulo, total, metodos, cobrando, onCerrar, onCobrar, credi
   const billetes = [restante, 5, 10, 20, 50].filter((b, i) => i === 0 || b > restante);
 
   return (
-    <Ventana visible titulo={titulo} onCerrar={onCerrar} ancho={580}
+    <Ventana visible titulo={titulo} onCerrar={onCerrar} ancho={580} cerrarAfuera={false}
       pie={
         total <= 0 ? (
           // Consumo interno: no lleva pago

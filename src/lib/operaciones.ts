@@ -61,9 +61,9 @@ export const agregarAPedidoMostrador = (ticketId: number, items: ItemPedido[]) =
   api.post<{ message: string; pedido: PedidoMostrador; impresion: ImpresionPedido }>(`/mostrador/pedidos/${ticketId}/items`, { items }, 20000);
 
 // Ticket del cliente y, en una venta nueva, las comandas por área
-// Abrir el cajón sin venta: pide motivo; sin el permiso caja.abrir_cajon se pide el PIN del administrador
-export const abrirCajon = (cajaId: number, motivo: string) =>
-  api.post<{ impreso: boolean; message: string }>('/impresion/cajon', { caja_id: cajaId, motivo });
+// Abrir el cajón sin venta, de una vez; sin el permiso caja.abrir_cajon se pide el PIN del administrador
+export const abrirCajon = (cajaId: number) =>
+  api.post<{ impreso: boolean; message: string }>('/impresion/cajon', { caja_id: cajaId });
 export const imprimirVenta = (ventaId: number, cajaId: number, opciones: { copia?: boolean; comandas?: boolean } = {}) =>
   api.post<{ impreso: boolean; message: string }>(`/impresion/ventas/${ventaId}`, { caja_id: cajaId, ...opciones });
 
@@ -141,7 +141,7 @@ export const registrarMovimiento = (turnoId: number, datos: { uuid: string; tipo
   api.post<{ message: string }>(`/caja/turnos/${turnoId}/movimientos`, datos);
 
 // Nivelar el fondo: cuánto sacar para dejar la caja con el fondo de Datos del negocio ($90 por defecto)
-export interface Nivelacion { fondo: number; efectivo: number; sacar: number }
+export interface Nivelacion { fondo: number; efectivo: number; sacar: number; meter: number }
 export const verNivelacion = (turnoId: number) => api.get<Nivelacion>(`/caja/turnos/${turnoId}/nivelar`);
 export const nivelarFondo = (turnoId: number, uuid: string) =>
   api.post<Nivelacion & { message: string }>(`/caja/turnos/${turnoId}/nivelar`, { uuid });

@@ -110,7 +110,6 @@ function Contenido({ cajaId, metodos, pedidos, onCerrar, onCambio, onAgregarA }:
         pie={<Boton estilo={{ flex: 1 }} titulo="Cancelar producto" variante="peligro" cargando={ocupado}
           onPress={quitar} />}>
         <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
-        <Text style={e.suave}>Pide el PIN del administrador.</Text>
       </Ventana>
     );
   }

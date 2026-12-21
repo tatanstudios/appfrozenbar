@@ -710,14 +710,14 @@ export default function TerminalMesa() {
           </View>
         )}
         <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="El cliente cambió de opinión..." maxLength={200} />
-        <Text style={e.suave}>Sale un aviso CANCELADO en su área. Pide el PIN del administrador.</Text>
+        <Text style={e.suave}>Sale un aviso CANCELADO en su área.</Text>
       </Ventana>
 
       <Ventana visible={!!anulando} titulo={`Anular comanda #${anulando?.numero ?? ''}`} subtitulo={`${anulando?.area ?? 'General'} · se cancela lo que no se ha cobrado`}
         onCerrar={() => setAnulando(null)} ancho={460}
         pie={<Boton estilo={{ flex: 1 }} titulo="Anular comanda" variante="peligro" onPress={anularComanda} cargando={ocupado} />}>
         <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} placeholder="Se envió a la mesa equivocada..." maxLength={200} />
-        <Text style={e.suave}>Sale un aviso CANCELADO en su área. Pide el PIN del administrador.</Text>
+        <Text style={e.suave}>Sale un aviso CANCELADO en su área.</Text>
       </Ventana>
 
       <IngredientesModal visible={!!ajustando} titulo={ajustando?.nombre ?? ''} receta={ajustando ? recetaDe(ajustando.producto_id) : []}
@@ -750,7 +750,7 @@ export default function TerminalMesa() {
           maxLength={60} autoFocus selectTextOnFocus onSubmitEditing={renombrar} />
       </Ventana>
 
-      <Ventana visible={mas} titulo="Más opciones" onCerrar={() => setMas(false)} ancho={480}>
+      <Ventana visible={mas} titulo="Más opciones" onCerrar={() => setMas(false)} ancho={480} cerrarAfuera={false}>
         {seleccion.length > 0 && (
           <>
             <Text style={e.grupo}>Mover lo seleccionado ({seleccion.length})</Text>
@@ -767,11 +767,6 @@ export default function TerminalMesa() {
         )}
         {abiertas.filter((t) => t.por_cobrar > 0).length > 1 && (
           <Boton titulo={`Cobrar toda la mesa · ${dinero(orden.totales.por_cobrar)}`} variante="exito" onPress={() => abrirCobro(true)} />
-        )}
-        {/* Sin «pos.descuento» (meseros) no se ofrece descuento */}
-        {puede('pos.descuento') && (
-          <Boton titulo={descuento ? `Descuento ${descuento}% (cambiar)` : 'Descuento'} variante="contorno"
-            onPress={() => { setMas(false); setTextoDescuento(descuento ? String(descuento) : ''); setPidiendoDescuento(true); }} />
         )}
         <Boton titulo={`Precuenta de ${ticket?.nombre ?? 'la cuenta'}`} variante="contorno" onPress={() => precuenta(ticketId)} deshabilitado={!ticket} />
         {abiertas.length > 1 && <Boton titulo="Precuenta de toda la mesa" variante="contorno" onPress={() => precuenta(null)} />}

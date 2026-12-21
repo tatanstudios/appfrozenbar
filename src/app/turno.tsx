@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CorreoCierreInterruptor } from '@/components/correoCierreInterruptor';
 import { Encabezado } from '@/components/encabezado';
-import { VentanaMotivo } from '@/components/motivo';
 import { VentanaNivelarFondo } from '@/components/nivelarFondo';
 import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
@@ -43,8 +42,7 @@ export default function Turno() {
   const [anulando, setAnulando] = useState<op.MovimientoCaja | null>(null);
   const [motivo, setMotivo] = useState('');
   const [cerrando, setCerrando] = useState(false);
-  // Nivelar fondo; desde el cierre, al terminar se regresa a la ventana de cierre
-  const [nivelando, setNivelando] = useState<'caja' | 'cierre' | null>(null);
+  const [nivelando, setNivelando] = useState(false);
   const [contadoTexto, setContadoTexto] = useState('');
   const [obs, setObs] = useState('');
 
@@ -124,6 +122,20 @@ export default function Turno() {
     }
   };
 
+  // Abre la gaveta de una vez, sin ventana (queda en auditoría); sin el permiso se pide el PIN
+  const abrirElCajon = async () => {
+    if (!cajaId || abriendoCajon) return;
+    setAbriendoCajon(true);
+    try {
+      const r = await op.abrirCajon(cajaId);
+      if (!r.impreso) avisar('No se abrió el cajón', r.message);
+    } catch (err) {
+      avisar('No se abrió el cajón', mensajeError(err));
+    } finally {
+      setAbriendoCajon(false);
+    }
+  };
+
   // Antes de cerrar: solo se frena si hay ventas sin conexión (faltarían en el corte).
   // Las mesas o pedidos de mostrador sin cobrar no preguntan: se cierra normal
   const pedirCierre = async () => {
@@ -132,6 +144,8 @@ export default function Turno() {
       if (enLinea) sincronizar();
       return avisar('Hay ventas sin enviar', `${cola.length} venta(s) hechas sin conexión aún no llegan al servidor. ${enLinea ? 'Se están enviando: intenta cerrar en un momento.' : 'Cierra el turno cuando vuelva la conexión.'}`);
     }
+    // Empieza con lo que debería haber (sin cierre ciego); se puede cambiar
+    setContadoTexto(!datos?.cierre_ciego && r?.efectivo_esperado != null ? r.efectivo_esperado.toFixed(2) : '');
     setCerrando(true);
   };
 
@@ -208,9 +222,9 @@ export default function Turno() {
               {!ajeno && puede('caja.movimientos') && <Boton estilo={e.accion} titulo="− Egreso" variante="peligro" onPress={() => setMovimiento('egreso')} />}
               {/* El administrador registra sus gastos desde el módulo Gastos, no desde la caja */}
               {!ajeno && !usuario?.roles.includes('admin') && puede('gastos.registrar') && <Boton estilo={e.accion} titulo="Gasto" variante="contorno" onPress={() => router.push('/gastos?nuevo=1')} />}
-              {(puede('caja.movimientos') || puede('pos.vender')) && <Boton estilo={e.accion} titulo="Abrir cajón" variante="contorno" onPress={() => setAbriendoCajon(true)} />}
+              {(puede('caja.movimientos') || puede('pos.vender')) && <Boton estilo={e.accion} titulo="Abrir cajón" variante="contorno" cargando={abriendoCajon} onPress={abrirElCajon} />}
               {(puede('caja.arqueo') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Corte X" variante="contorno" onPress={() => imprimirCorte(turno.id)} />}
-              {(puede('caja.movimientos') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Nivelar fondo" variante="contorno" onPress={() => setNivelando('caja')} />}
+              {(puede('caja.movimientos') || puede('caja.cerrar')) && <Boton estilo={e.accion} titulo="Nivelar fondo" variante="contorno" onPress={() => setNivelando(true)} />}
               {puede('caja.cerrar') && <Boton estilo={e.accion} titulo="Cerrar turno" onPress={pedirCierre} />}
             </View>
 
@@ -260,18 +274,6 @@ export default function Turno() {
         )}
       </ScrollView>
 
-      <VentanaMotivo visible={abriendoCajon} titulo="Abrir cajón" textoBoton="Abrir cajón" obligatorio
-        subtitulo="Sin una venta. Queda registrado quién lo abrió y por qué."
-        aviso={puede('caja.abrir_cajon') ? undefined : 'Necesita el PIN del administrador.'}
-        ejemplo="Cambiar un billete, contar el efectivo..."
-        onCerrar={() => setAbriendoCajon(false)}
-        onConfirmar={async (m) => {
-          const r = await op.abrirCajon(cajaId!, m);
-          if (!r.impreso) throw new Error(r.message);
-          return { message: 'Cajón abierto' };
-        }}
-        onListo={() => setAbriendoCajon(false)} />
-
       <Ventana visible={!!movimiento} titulo={movimiento === 'ingreso' ? 'Ingreso de efectivo' : 'Egreso de efectivo'} onCerrar={() => setMovimiento(null)} ancho={460}
         pie={<Boton estilo={{ flex: 1 }} titulo="Registrar" variante={movimiento === 'ingreso' ? 'exito' : 'peligro'} cargando={ocupado}
           deshabilitado={!(Number(monto) > 0)} onPress={guardarMovimiento} />}>
@@ -284,7 +286,7 @@ export default function Turno() {
         <Campo etiqueta="Motivo (opcional)" value={motivo} onChangeText={setMotivo} />
       </Ventana>
 
-      <Ventana visible={cerrando} titulo="Cerrar turno" subtitulo="Cuenta la gaveta y escribe el total (incluye el fondo inicial). El dinero se queda en la caja: es el fondo del siguiente turno." onCerrar={() => setCerrando(false)} ancho={520}
+      <Ventana visible={cerrando} titulo="Cerrar turno" subtitulo="Cuenta la gaveta y escribe el total (incluye el fondo inicial). El dinero se queda en la caja: es el fondo del siguiente turno." onCerrar={() => setCerrando(false)} ancho={520} cerrarAfuera={false}
         pie={<Boton estilo={{ flex: 1 }} titulo={contadoTexto === '' ? 'Escribe el efectivo contado' : `Cerrar con ${dinero(contado)}`}
           cargando={ocupado} deshabilitado={contadoTexto === ''} onPress={cerrar} />}>
         <Campo etiqueta="Efectivo contado ($)" value={contadoTexto} onChangeText={(v) => setContadoTexto(v.replace(',', '.').replace(/[^0-9.]/g, ''))}
@@ -297,13 +299,11 @@ export default function Turno() {
             </Text>
           </View>
         )}
-        <Boton titulo="Nivelar fondo" variante="contorno" onPress={() => { setCerrando(false); setNivelando('cierre'); }} />
         <Campo etiqueta="Observaciones (opcional)" value={obs} onChangeText={setObs} />
         <Text style={e.suave}>Lo cierra {usuario?.nombre}.</Text>
       </Ventana>
 
-      <VentanaNivelarFondo turnoId={nivelando && turno ? turno.id : null} onNivelado={cargar}
-        onCerrar={() => { if (nivelando === 'cierre') setCerrando(true); setNivelando(null); }} />
+      <VentanaNivelarFondo turnoId={nivelando && turno ? turno.id : null} onNivelado={cargar} onCerrar={() => setNivelando(false)} />
     </SafeAreaView>
   );
 }
