@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CorreoCierreInterruptor } from '@/components/correoCierreInterruptor';
 import { Encabezado } from '@/components/encabezado';
+import { ImprimirCierreInterruptor } from '@/components/imprimirCierreInterruptor';
 import { VentanaNivelarFondo } from '@/components/nivelarFondo';
 import { Boton, Campo, Cargando, Ventana } from '@/components/ui';
 import { C, radio } from '@/constants/colores';
@@ -157,7 +158,8 @@ export default function Turno() {
       setCerrando(false);
       setContadoTexto('');
       setObs('');
-      await imprimirCorte(res.turno.id, false);
+      // Interruptor «Imprimir el cierre» (encendido por defecto)
+      if (res.imprimir_cierre !== false) await imprimirCorte(res.turno.id, false);
       // Cerrado el turno se bloquea la tablet: el siguiente turno lo abre quien entre con su PIN (otro o el mismo)
       const d = res.turno.diferencia ?? 0;
       const cuadre = (Math.abs(d) < 0.005 ? 'La caja cuadra' : d < 0 ? `Faltan ${dinero(Math.abs(d))}` : `Sobran ${dinero(d)}`) + (res.correo_enviado ? '. El cierre se está enviando por correo' : '');
@@ -184,7 +186,7 @@ export default function Turno() {
       <Encabezado titulo="Caja y turno" subtitulo={datos.caja.nombre}
         derecha={
           <>
-            {puede('caja.historial') && <Boton titulo="Historial de cierres" variante="contorno" chico onPress={() => router.push('/cierres' as Href)} />}
+            {(puede('caja.historial') || puede('caja.cerrar')) && <Boton titulo="Historial de cierres" variante="contorno" chico onPress={() => router.push('/cierres' as Href)} />}
             {!cajaAsignada && <Boton titulo="Cambiar caja" variante="contorno" chico onPress={() => router.push('/caja')} />}
           </>
         } />
@@ -215,6 +217,9 @@ export default function Turno() {
               <Tarjeta ancho={anchoTarjeta} titulo="Efectivo en caja" valor={r?.efectivo_esperado == null ? '—' : dinero(r.efectivo_esperado)} color={C.exito} />
             </View>
 
+            {puede('caja.cerrar') && (
+              <ImprimirCierreInterruptor activo={datos.imprimir_cierre !== false} onCambio={(v) => setDatos((d) => (d ? { ...d, imprimir_cierre: v } : d))} />
+            )}
             {puede('caja.correo_cierre') && <CorreoCierreInterruptor />}
 
             <View style={e.acciones}>

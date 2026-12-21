@@ -122,7 +122,7 @@ export interface TurnoDetalle {
 
 
 export const getTurnoCaja = (cajaId: number) =>
-  api.get<{ caja: { id: number; nombre: string } } & Partial<TurnoDetalle> & { turno: TurnoDetalle['turno'] | null; turno_ajeno?: boolean }>(`/caja/turno-actual?caja_id=${cajaId}`);
+  api.get<{ caja: { id: number; nombre: string } } & Partial<TurnoDetalle> & { turno: TurnoDetalle['turno'] | null; turno_ajeno?: boolean; imprimir_cierre?: boolean }>(`/caja/turno-actual?caja_id=${cajaId}`);
 
 
 // Detalle completo de cualquier turno (monitor de cajas / historial): además del resumen y los
@@ -150,7 +150,11 @@ export const anularMovimiento = (id: number, motivo: string) =>
   api.post<{ message: string }>(`/caja/movimientos/${id}/anular`, { motivo });
 
 export const cerrarTurno = (turnoId: number, datos: { efectivo_contado: number; observaciones?: string }) =>
-  api.post<TurnoDetalle & { message: string; correo_enviado?: boolean }>(`/caja/turnos/${turnoId}/cerrar`, datos);
+  api.post<TurnoDetalle & { message: string; correo_enviado?: boolean; imprimir_cierre?: boolean }>(`/caja/turnos/${turnoId}/cerrar`, datos);
+
+// Interruptor de Caja y turno: imprimir o no el ticket al cerrar el turno
+export const guardarImprimirCierre = (activo: boolean) =>
+  api.put<{ message: string; activo: boolean }>('/configuracion/imprimir-cierre', { activo });
 
 export const imprimirCierre = (turnoId: number, cajaId: number) =>
   api.post<{ impreso: boolean; message: string }>(`/impresion/turnos/${turnoId}`, { caja_id: cajaId });
