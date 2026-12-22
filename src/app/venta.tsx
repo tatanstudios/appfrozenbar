@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvisosAgregado, useAvisosAgregado } from '@/components/avisosAgregado';
@@ -252,6 +252,7 @@ export default function VentaRapida() {
 
   // Con extras configurados (Leche, Endulzante...) primero se eligen; si no, se suma directo
   const agregar = (p: op.ProductoPos) => {
+    Keyboard.dismiss(); // viene del buscador: se cierra el teclado en el mismo toque
     if (!cabe(p, 1)) return;
     setContraida(false);
     if (p.grupos?.length) setConExtras(p);
@@ -482,6 +483,8 @@ export default function VentaRapida() {
       </View>
       <FlatList
         data={productos}
+        // Con el teclado abierto, el primer toque ya cuenta para el producto (no solo cierra el teclado)
+        keyboardShouldPersistTaps="handled"
         key={tresColumnas ? 'a' : 'b'}
         numColumns={tresColumnas ? 3 : 2}
         keyExtractor={(p) => String(p.id)}
