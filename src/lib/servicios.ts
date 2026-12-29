@@ -103,8 +103,9 @@ export const cobrarOrden = (orden: number, datos: {
 export const cerrarOrden = (orden: number, motivo?: string) =>
   api.post<{ message: string }>(`/mesas/ordenes/${orden}/cerrar`, { motivo });
 
-export const trasladarOrden = (orden: number, terminalId: number) =>
-  api.post<ConOrden>(`/mesas/ordenes/${orden}/trasladar`, { terminal_id: terminalId });
+// unir: la mesa de destino está ocupada y se suman las cuentas; devuelve la orden de esa mesa
+export const trasladarOrden = (orden: number, terminalId: number, unir = false) =>
+  api.post<ConOrden>(`/mesas/ordenes/${orden}/trasladar`, { terminal_id: terminalId, unir });
 
 // Pasa solo esa cuenta a otra mesa (libre u ocupada); devuelve la orden de esta mesa
 export const moverCuentaAMesa = (ticket: number, terminalId: number) =>

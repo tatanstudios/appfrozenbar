@@ -51,7 +51,7 @@ export const construirVentaOffline = async (d: Datos): Promise<VentaEnCola> => {
   const otros = redondear(d.pagos.filter((p) => !efectivo(p.metodo_pago_id)).reduce((t, p) => t + p.monto, 0));
   const cambio = recibido > 0 ? redondear(Math.max(recibido - Math.max(total - otros, 0), 0)) : 0;
 
-  // «Efectivo», «Efectivo y Tarjeta»: como la condición de la operación del recibo
+  // «Efectivo», «Efectivo y Tarjeta»: como la forma de pago del recibo
   const nombres = [...new Set(d.pagos.map((p) => d.metodos.find((m) => m.id === p.metodo_pago_id)?.nombre).filter((n): n is string => !!n))];
   const condicion = nombres.length ? nombres.join(', ').replace(/, ([^,]*)$/, ' y $1') : 'Efectivo';
   const referencias = d.pagos.filter((p) => p.referencia)
@@ -96,7 +96,7 @@ export const construirVentaOffline = async (d: Datos): Promise<VentaEnCola> => {
     },
     resumen: {
       numero, fecha, total, cambio, usuario: d.usuario,
-      subtotal, descuento: redondear(subtotal - total), cliente: d.clienteNombre, condicion, referencias, cobrado, efectivo: recibido > 0,
+      subtotal, descuento: redondear(subtotal - total), cliente: d.clienteNombre, condicion, referencias, cobrado, recibido, efectivo: recibido > 0,
       lineas: d.lineas.map((l) => ({
         producto_id: l.producto_id, nombre: l.nombre, unidad: l.unidad, cantidad: l.cantidad, precio: l.precio,
         extras: [...l.extras, ...l.textoAjustes, ...(l.notas ? [l.notas] : [])],

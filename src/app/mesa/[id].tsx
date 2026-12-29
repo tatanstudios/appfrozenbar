@@ -75,7 +75,7 @@ export default function TerminalMesa() {
   // Con cuenta: la ventana de comandas muestra y reimprime solo lo de esa cuenta («Ticket 1»)
   const [comandasDe, setComandasDe] = useState<{ id: number; nombre: string } | null>(null);
   const [trasladando, setTrasladando] = useState<TerminalMapa[] | null>(null);
-  // Con cuenta: se mueve solo esa cuenta (a una mesa libre u ocupada); sin ella, la mesa completa
+  // Con cuenta: se mueve solo esa cuenta; sin ella, la mesa completa (a una mesa libre u ocupada)
   const [cuentaAMover, setCuentaAMover] = useState<{ id: number; nombre: string } | null>(null);
   const [mas, setMas] = useState(false);
   const [renombrando, setRenombrando] = useState<{ id: number; nombre: string } | null>(null);
@@ -434,7 +434,7 @@ export default function TerminalMesa() {
     setMas(false);
     setCuentaAMover(cuenta);
     try {
-      setTrasladando((await srv.getMapa()).filter((t) => t.tipo !== 'caja' && (cuenta ? true : !t.orden) && t.id !== terminalId));
+      setTrasladando((await srv.getMapa()).filter((t) => t.tipo !== 'caja' && t.id !== terminalId));
     } catch (e) {
       avisar('No se pudo cargar las mesas', mensajeError(e));
     }
@@ -450,7 +450,11 @@ export default function TerminalMesa() {
       }
       return;
     }
-    const res = await hacer(() => srv.trasladarOrden(orden.id, destino.id));
+    // Mesa ocupada: se unen las dos (se confirma, porque no se puede deshacer de un toque)
+    const unir = !!destino.orden;
+    if (unir && !(await confirmar(`¿Unir con ${destino.nombre}?`,
+      `${destino.nombre} está ocupada. Las cuentas de ${terminal?.nombre} se suman a las de ${destino.nombre} y ${terminal?.nombre} queda libre.`, 'Unir'))) return;
+    const res = await hacer(() => srv.trasladarOrden(orden.id, destino.id, unir));
     if (res) {
       setTrasladando(null);
       router.replace({ pathname: '/mesa/[id]', params: { id: String(destino.id) } });
@@ -815,7 +819,7 @@ export default function TerminalMesa() {
       </Ventana>
 
       <Ventana visible={!!trasladando} titulo={cuentaAMover ? `Mover ${cuentaAMover.nombre}` : 'Cambiar de mesa'}
-        subtitulo={cuentaAMover ? 'Solo esta cuenta. Si la mesa está ocupada, se suma a sus cuentas.' : 'Elige una mesa libre'}
+        subtitulo={cuentaAMover ? 'Solo esta cuenta. Si la mesa está ocupada, se suma a sus cuentas.' : 'Si la mesa está ocupada, se unen las dos y se pueden cobrar juntas.'}
         onCerrar={() => { setTrasladando(null); setCuentaAMover(null); }}>
         <View style={e.personas}>
           {(trasladando ?? []).map((t) => (
@@ -824,7 +828,7 @@ export default function TerminalMesa() {
               {t.orden ? <Text style={e.suave}>Ocupada</Text> : null}
             </Pressable>
           ))}
-          {trasladando?.length === 0 && <Text style={e.suave}>No hay mesas libres.</Text>}
+          {trasladando?.length === 0 && <Text style={e.suave}>No hay otras mesas.</Text>}
         </View>
       </Ventana>
     </SafeAreaView>

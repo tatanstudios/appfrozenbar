@@ -79,19 +79,34 @@ export function ticket(venta: VentaEnCola, c: ConfiguracionImpresion, impresora:
     }
   }
 
-  doc.alinear('derecha');
+  // Total una sola vez, en grande y entre líneas; debajo, cómo se pagó
+  const dinero = (v: number) => `$${numero(v)}`;
+  const columnas2 = (izq: string, der: string) => {
+    const corta = izq.slice(0, Math.max(ancho - der.length - 1, 0)); // al menos un espacio entre ambas
+    return doc.linea(corta + izquierda(der, ancho - corta.length));
+  };
   if ((r.descuento ?? 0) > 0) {
-    doc.linea(`Subtotal: $ ${numero(r.subtotal ?? r.total)}`).linea(`Descuento: -$ ${numero(r.descuento ?? 0)}`);
+    columnas2('Subtotal', dinero(r.subtotal ?? r.total));
+    columnas2('Descuento', `-${dinero(r.descuento ?? 0)}`);
   }
-  doc.negrita().linea(`Total: $ ${numero(r.total)}`).normal();
-  // Lo cobrado con cada forma de pago usada (Efectivo, Tarjeta, Transferencia...)
-  (r.cobrado ?? []).forEach(([metodo, monto]) => doc.linea(`${metodo}: $ ${numero(monto)}`));
-
-  doc.alinear('izquierda')
-    .parrafo(`Condición de la operación: ${r.condicion ?? 'Efectivo'}`);
+  doc.separador().negrita().grande(true, false);
+  columnas2('TOTAL', dinero(r.total)).normal().separador();
+  // Con una sola forma de pago no se repite el monto; con varias, lo cobrado con cada una
+  const cobrado = r.cobrado ?? [];
+  if (cobrado.length > 1) {
+    doc.linea('Pagado con:');
+    cobrado.forEach(([metodo, monto]) => columnas2(`  ${metodo}`, dinero(monto)));
+  } else {
+    columnas2('Forma de pago', r.condicion ?? 'Efectivo');
+  }
+  if (r.cambio > 0) {
+    // Las ventas guardadas antes de este cambio no traen lo recibido
+    if (r.recibido !== undefined) columnas2(cobrado.length > 1 ? 'Efectivo recibido' : 'Recibido', dinero(r.recibido));
+    columnas2('Cambio', dinero(r.cambio));
+  }
   (r.referencias ?? []).forEach((ref) => doc.parrafo(ref));
 
-  doc.avanzar().separador('=').avanzar().alinear('centro')
+  doc.avanzar().alinear('centro')
     .parrafo(n.mensaje_ticket || 'Muchas gracias por su compra.');
   return doc;
 }
