@@ -123,7 +123,7 @@ function FormProducto({ producto, usados = [], onCerrar, onGuardado }: { product
   const error = !d.nombre.trim() ? 'Escribe el nombre'
     : !d.unidad_medida_id ? 'Elige la unidad de medida'
       : d.costo === '' ? 'Escribe el costo (puede ser 0)'
-        : d.se_vende && !d.consumo_interno && precio <= 0 ? 'Escribe el precio de venta: el producto se vende en el POS'
+        : d.se_vende && !d.consumo_interno && (d.precio === '' || !(precio >= 0)) ? 'Escribe el precio de venta (0 si el precio va en cada opción de los extras)'
           : null;
 
   const guardar = async () => {
@@ -220,6 +220,9 @@ function FormProducto({ producto, usados = [], onCerrar, onGuardado }: { product
           <Text style={[e.precio, margen !== null && margen < 0 && { color: C.peligro }]}>{margen === null ? '—' : `${margen}%`}</Text>
         </View>
       </View>
+      {d.se_vende && !d.consumo_interno && d.precio !== '' && precio === 0 && (
+        <Text style={e.suave}>Con $0 se cobra solo el precio de cada opción: pon el bloque como «Requerido» para que no salga gratis.</Text>
+      )}
       {!fijaPrecio && <Text style={e.suave}>Tu rol no puede cambiar precios ni costos.</Text>}
       {d.controla_stock && <Text style={e.suave}>El costo se actualiza solo con cada compra o producción (costo promedio).</Text>}
 
