@@ -208,6 +208,7 @@ export default function NuevaCompra() {
         )}
         <FlatList
           data={encontrados}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(x) => String(x.id)}
           scrollEnabled={false}
           contentContainerStyle={{ gap: 6 }}

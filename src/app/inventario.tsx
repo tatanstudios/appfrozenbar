@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Encabezado } from '@/components/encabezado';
@@ -77,11 +77,12 @@ export default function Inventario() {
       {error ? <Text style={e.error}>{error}</Text> : null}
       <FlatList
         data={productos ?? []}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(p) => String(p.producto_id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{productos ? 'Sin productos' : 'Cargando...'}</Text>}
         renderItem={({ item: p }) => (
-          <Pressable disabled={!tocable} onPress={() => setElegido(p)}
+          <Pressable disabled={!tocable} onPress={() => { Keyboard.dismiss(); setElegido(p); }}
             style={({ pressed }) => [e.producto, p.bajo_minimo && { borderColor: '#FCA5A5' }, pressed && { opacity: 0.7 }]}>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={e.titulo}>{p.producto}</Text>

@@ -1,6 +1,6 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AyudaPedidos } from '@/components/ayudaPedidos';
@@ -68,6 +68,7 @@ export default function PedidosEspeciales() {
       {error ? <Text style={e.error}>{error}</Text> : null}
       <FlatList
         data={lista ?? []}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{lista ? 'No hay pedidos aquí.' : 'Cargando...'}</Text>}
@@ -76,7 +77,7 @@ export default function PedidosEspeciales() {
           const atrasado = p.estado === 'abierto' && dia < hoy();
           const esHoy = p.estado === 'abierto' && dia === hoy();
           return (
-            <Pressable onPress={() => setDetalle(p)} style={({ pressed }) => [e.tarjeta, pressed && { opacity: 0.8 }]}>
+            <Pressable onPress={() => { Keyboard.dismiss(); setDetalle(p); }} style={({ pressed }) => [e.tarjeta, pressed && { opacity: 0.8 }]}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={e.titulo}>{p.numero} · {p.cliente ?? p.nombre ?? 'Sin nombre'}</Text>
                 <Text style={e.suave} numberOfLines={1}>{p.items.map((i) => `${cantidad(i.cantidad)} ${i.nombre}`).join(', ')}</Text>

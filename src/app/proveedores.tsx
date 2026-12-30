@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Encabezado } from '@/components/encabezado';
@@ -34,7 +34,10 @@ export default function Proveedores() {
   }, [buscar]);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  const abrirFicha = (id: number) => op.getProveedor(id).then(setFicha).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  const abrirFicha = (id: number) => {
+    Keyboard.dismiss(); // viene del buscador: se cierra el teclado en el mismo toque
+    return op.getProveedor(id).then(setFicha).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  };
   const refrescar = () => {
     cargar();
     if (ficha) abrirFicha(ficha.proveedor.id);
@@ -54,6 +57,7 @@ export default function Proveedores() {
       {error ? <Text style={e.error}>{error}</Text> : null}
       <FlatList
         data={lista ?? []}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{lista ? 'No hay proveedores. Toca «+ Proveedor» para registrar el primero.' : 'Cargando...'}</Text>}

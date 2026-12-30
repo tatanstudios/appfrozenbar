@@ -1,6 +1,6 @@
 // Productos: lista con buscador y el formulario completo (clase, precio, inventario, cómo se ve en el POS)
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AyudaClases } from '@/components/catalogo/ayudaClases';
 import { BloquesProducto } from '@/components/catalogo/bloquesProducto';
@@ -43,7 +43,10 @@ export function ProductosCatalogo() {
       && (!t || sinTildes(p.nombre).includes(t) || p.codigo_barras === t || p.sku?.toLowerCase() === t));
   }, [lista, buscar, clase]);
 
-  const abrir = (id: number) => op.getProductoEditar(id).then((p) => setFormulario({ producto: p })).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  const abrir = (id: number) => {
+    Keyboard.dismiss(); // viene del buscador: se cierra el teclado en el mismo toque
+    return op.getProductoEditar(id).then((p) => setFormulario({ producto: p })).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  };
   const gestiona = puede('productos.gestionar');
 
   return (
@@ -58,6 +61,7 @@ export function ProductosCatalogo() {
       </View>
       <FlatList
         data={visibles}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{lista ? 'Ningún producto coincide.' : 'Cargando...'}</Text>}

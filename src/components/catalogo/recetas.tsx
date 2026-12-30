@@ -1,7 +1,7 @@
 // Recetas: de producción (masa de crepa) y las que se descuentan al vender (americano, desayuno), con su costo y margen
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Opciones, OpcionesBuscables, Seccion } from '@/components/formulario';
 import { Boton, Campo, Etiqueta, Ventana } from '@/components/ui';
@@ -46,7 +46,10 @@ export function RecetasCatalogo() {
   }, [lista, uso, buscar]);
   const cuenta = (u: Uso) => (lista ?? []).filter((r) => !u || r.uso === u).length;
 
-  const abrir = (id: number) => op.getReceta(id).then(setDetalle).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  const abrir = (id: number) => {
+    Keyboard.dismiss(); // viene del buscador: se cierra el teclado en el mismo toque
+    return op.getReceta(id).then(setDetalle).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  };
   const activar = async (id: number) => {
     try {
       const r = await op.activarReceta(id);
@@ -73,6 +76,7 @@ export function RecetasCatalogo() {
       </View>
       <FlatList
         data={visibles}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(r) => String(r.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{lista ? 'No hay recetas con ese filtro.' : 'Cargando...'}</Text>}

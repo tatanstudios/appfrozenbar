@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AyudaClientes } from '@/components/ayudaClientes';
@@ -43,7 +43,10 @@ export default function Clientes() {
     return () => clearTimeout(t);
   }, [cargar]));
 
-  const abrirFicha = (id: number) => op.getCliente(id).then(setFicha).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  const abrirFicha = (id: number) => {
+    Keyboard.dismiss(); // viene del buscador: se cierra el teclado en el mismo toque
+    return op.getCliente(id).then(setFicha).catch((err) => avisar('No se pudo abrir', mensajeError(err)));
+  };
   const refrescar = () => {
     cargar();
     if (ficha) abrirFicha(ficha.cliente.id);
@@ -67,6 +70,7 @@ export default function Clientes() {
       {error ? <Text style={e.error}>{error}</Text> : null}
       <FlatList
         data={lista ?? []}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(c) => String(c.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={<Text style={e.vacio}>{lista ? 'No hay clientes con ese filtro.' : 'Cargando...'}</Text>}

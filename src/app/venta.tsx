@@ -517,6 +517,7 @@ export default function VentaRapida() {
       </View>
       <FlatList
         data={contraida ? [] : lineas}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(l) => l.clave}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 8 }}

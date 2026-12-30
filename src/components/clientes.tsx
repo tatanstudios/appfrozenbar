@@ -112,6 +112,7 @@ function Buscador({ titulo = 'Asignar cliente', onCerrar, onElegir }: PropsBusca
       {puede('clientes.gestionar') && <Boton titulo="+ Nuevo cliente" variante="contorno" onPress={() => setNuevo(true)} />}
       <FlatList
         data={lista ?? []}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(c) => String(c.id)}
         scrollEnabled={false}
         contentContainerStyle={{ gap: 6 }}

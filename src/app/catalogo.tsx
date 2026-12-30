@@ -28,7 +28,7 @@ export default function Catalogo() {
     <SafeAreaView style={e.pantalla} edges={['top', 'left', 'right', 'bottom']}>
       <Encabezado titulo="Catálogo" subtitulo="Productos, recetas y categorías" />
       <View style={e.barraPestanas}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={e.pestanas}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={e.pestanas}>
           {visibles.map((p) => (
             <Pressable key={p.id} onPress={() => setPestana(p.id)} style={[e.pestana, pestana === p.id && e.pestanaActiva]}>
               <Text style={[e.pestanaTexto, pestana === p.id && { color: C.primario }]}>{p.texto}</Text>

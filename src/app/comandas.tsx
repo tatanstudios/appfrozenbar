@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Encabezado } from '@/components/encabezado';
@@ -101,6 +101,7 @@ export default function ComandasEnviadas() {
       {error ? <Text style={e.error}>{error}</Text> : null}
       <FlatList
         data={mesas}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(m) => String(m.id)}
         contentContainerStyle={e.lista}
         ListEmptyComponent={
@@ -113,7 +114,7 @@ export default function ComandasEnviadas() {
           const ultima = m.comandas[0];
           const productos = m.comandas.flatMap((c) => c.items.filter((i) => !i.cancelado));
           return (
-            <Pressable onPress={() => setMesaId(m.id)} style={({ pressed }) => [e.tarjeta, pressed && { opacity: 0.8 }]}>
+            <Pressable onPress={() => { Keyboard.dismiss(); setMesaId(m.id); }} style={({ pressed }) => [e.tarjeta, pressed && { opacity: 0.8 }]}>
               <View style={{ flex: 1, gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={e.titulo}>{m.nombre}</Text>
