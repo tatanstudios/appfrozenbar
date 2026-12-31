@@ -112,7 +112,7 @@ export interface TurnoDetalle {
     fondo_inicial: number; efectivo_esperado: number | null;
     retiro?: { fondo: number; retirar: number; faltante: number; queda: number } | null; // al cerrar: cuánto sacar para dejar el fondo
     totales: { ventas: number; devoluciones: number; ingresos: number; egresos: number };
-    por_metodo: { metodo_pago_id: number; nombre: string; neto: number; ventas: number }[]; // ventas: solo lo vendido
+    por_metodo: { metodo_pago_id: number; nombre: string; afecta_efectivo: boolean; neto: number; ventas: number }[]; // ventas: solo lo vendido
     ventas_por_usuario: { usuario_id: number; usuario: string | null; cantidad: number; total: number }[];
     por_comprar: { producto_id: number; producto: string; unidad: string | null; stock_actual: number; stock_minimo: number }[];
     consumo: { producto_id: number; producto: string; unidad: string | null; vendido: number; consumo_interno: number; costo: number }[];

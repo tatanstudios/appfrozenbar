@@ -1,5 +1,5 @@
 import { Href, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,11 +17,12 @@ import { useSesion } from '@/lib/sesion';
 
 type Datos = Awaited<ReturnType<typeof op.getTurnoCaja>>;
 
-function Tarjeta({ titulo, valor, color = C.texto, ancho }: { titulo: string; valor: string; color?: string; ancho: number }) {
+function Tarjeta({ titulo, valor, color = C.texto, ancho, children }: { titulo: string; valor: string; color?: string; ancho: number; children?: ReactNode }) {
   return (
     <View style={[e.tarjeta, { width: ancho }]}>
       <Text style={e.suave}>{titulo}</Text>
       <Text style={[e.tarjetaValor, { color }]}>{valor}</Text>
+      {children}
     </View>
   );
 }
@@ -214,7 +215,16 @@ export default function Turno() {
             )}
             <View style={e.tarjetas}>
               <Tarjeta ancho={anchoTarjeta} titulo="Fondo inicial" valor={dinero(r?.fondo_inicial)} />
-              <Tarjeta ancho={anchoTarjeta} titulo="Ventas" valor={dinero(r?.totales.ventas)} color={C.primario} />
+              <Tarjeta ancho={anchoTarjeta} titulo="Ventas" valor={dinero(r?.totales.ventas)} color={C.primario}>
+                {/* Cuánto de la venta fue efectivo y cuánto no: solo el efectivo está en la gaveta */}
+                {r?.por_metodo.filter((m) => m.afecta_efectivo || m.ventas !== 0).map((m) => (
+                  <View key={m.metodo_pago_id} style={e.linea}>
+                    <Text style={[e.texto, { flexShrink: 1 }]}>{m.nombre}</Text>
+                    <Text style={[e.texto, { fontWeight: '700' }, m.afecta_efectivo && { color: C.exito }]}>{dinero(m.ventas)}</Text>
+                  </View>
+                ))}
+                {(r?.totales.devoluciones ?? 0) > 0 && <Text style={e.suave}>Ya sin {dinero(r?.totales.devoluciones)} de devoluciones</Text>}
+              </Tarjeta>
               <Tarjeta ancho={anchoTarjeta} titulo="Ingresos / egresos" valor={`${dinero(r?.totales.ingresos)} / ${dinero(r?.totales.egresos)}`} />
               <Tarjeta ancho={anchoTarjeta} titulo="Efectivo en caja" valor={r?.efectivo_esperado == null ? '—' : dinero(r.efectivo_esperado)} color={C.exito} />
             </View>
